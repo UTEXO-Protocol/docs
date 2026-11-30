@@ -29,7 +29,7 @@ Utexo sends a `POST` request with these fields:
 | `retail_user_id` | string or null | Retail user identifier. |
 | `user_meta` | JSON value or null | Metadata from the affiliate request. |
 | `affiliate_fees` | object or null | Sub-affiliate IDs mapped to `fee_bps`, `network_id`, and `token`. |
-| `deposit_type` | string | `escrowed` or `direct`. |
+| `deposit_type` | string | `escrowed`. |
 | `flow_kind` | string | `Permit` or `UserBroadcast`. |
 
 The callback uses `source_amount` and `slippage_tolerance_bps`. The affiliate quote endpoint uses `amount` and `slippage_bps`.
@@ -102,6 +102,8 @@ The `POST` request contains `intent_id`, `quote_id`, `protocol_pub_key`, `user_a
 
 `secret_hash` is double SHA-256. `deadline` is a Unix timestamp in seconds. The request has no `deposit_type` field.
 
+Select the user's inputs from UTXOs at `user_address`. Use `user_pub_key` as the Taproot internal key only for a P2TR `user_address`. If the UTXO provider supplies Taproot spend data, keep the internal key from that data. See [PSBT fields by input type](/product-suite/swap/resolver-integration/bitcoin-settlement#psbt-inputs).
+
 The response is:
 
 ```json
@@ -113,7 +115,7 @@ The response is:
 }
 ```
 
-The three Taproot metadata fields are required for escrowed deposits and are `null` for direct deposits. The resolver obtains the deposit type from its quote.
+The three Taproot metadata fields are required for escrowed deposits.
 
 RGB sources use the [user-broadcast transaction callback](#user-broadcast-transaction-callback).
 
@@ -135,7 +137,7 @@ The `POST` request uses these fields:
 | `intermediate_min_amount_out`, `intermediate_max_amount_out` | Decimal integer string or null |
 | `swap_type` | `standard` or `optimized` |
 | `recent_blockhash` | string or null |
-| `deposit_type` | `escrowed` or `direct` |
+| `deposit_type` | `escrowed` |
 | `flow_kind` | `Permit` or `UserBroadcast` |
 
 The response contains a hex-encoded serialized versioned transaction:

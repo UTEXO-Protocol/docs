@@ -18,9 +18,7 @@ After the source deposit is confirmed, the resolver delivers the destination tok
 
 ## Settlement
 
-The quote's `deposit_type` identifies an `escrowed` or `direct` deposit. The API selects this value. A direct deposit transfers funds to the resolver and does not provide the source-chain escrow protection of an escrowed deposit.
-
-For escrowed swaps, settlement uses these mechanisms:
+Standard swaps lock source funds in escrow using these mechanisms:
 
 | Network | Mechanism |
 | --- | --- |

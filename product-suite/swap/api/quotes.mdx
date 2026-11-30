@@ -44,7 +44,7 @@ POST /affiliate/v1/quotes/best
 | `user_meta` | JSON value | No | Metadata forwarded to resolvers, or `null`. |
 | `affiliate_fees` | object | No | Affiliate fee configuration, see [Affiliate fees](#affiliate-fees) |
 
-The API selects `deposit_type`; it is not a request field. The response is `escrowed` for affiliates configured for user broadcast. In the permit flow, a resolver that supports direct deposits can return `direct`. Direct deposits transfer funds to the resolver without the escrow protection of an escrowed deposit.
+Omit `deposit_type` from the quote request. The response identifies an escrowed deposit with `"deposit_type": "escrowed"`.
 
 `optimized` is available only for same-chain swaps. Network IDs are Utexo identifiers, not EVM chain IDs.
 

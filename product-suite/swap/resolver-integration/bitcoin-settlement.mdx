@@ -8,7 +8,7 @@ Bitcoin settlement uses Taproot (P2TR) outputs and BIP 174 PSBTs. No smart contr
 
 ## HTLC lock output
 
-An escrowed deposit locks funds to a Taproot output with three script leaves. A direct deposit transfers to the resolver instead.
+The deposit locks funds to a Taproot output with three script leaves.
 
 | Leaf | Script |
 | --- | --- |
@@ -32,19 +32,28 @@ OP_RETURN <protocolPrefix> <flag> <intentID>
 
 ### PSBT inputs
 
+Deposits support native SegWit inputs (P2WPKH and P2WSH) and Taproot inputs (P2TR). For P2WSH, the resolver must supply the witness script.
+
+P2SH inputs (including nested SegWit) and legacy P2PKH inputs are unsupported.
+
 | Field | Value |
 | --- | --- |
 | `WITNESS_UTXO` | Required for every input. |
 | Sighash | `SIGHASH_ALL` (`0x01`). |
-| `TAP_INTERNAL_KEY` | User's x-only public key. |
+| `TAP_INTERNAL_KEY` | P2TR only. The 32-byte x-only internal key for the output being spent. |
+| `TAP_LEAF_SCRIPT` | P2TR script-path spends only. The leaf script, leaf version, and control block for the spend. |
+| `TAP_MERKLE_ROOT` | P2TR script-path spends only. The Merkle root of the output's script tree. |
+| `WITNESS_SCRIPT` | P2WSH only. The SHA-256 hash of this script must match the witness program of the output being spent. |
 | Sequence | `0xFFFFFFFF` (no RBF). |
+
+Wallets can reject a PSBT when an input carries fields for a different script type. Before the user signs, Utexo removes Taproot fields from non-P2TR inputs and `WITNESS_SCRIPT` from P2TR inputs.
 
 ### Outputs
 
 | Index | Output |
 | --- | --- |
 | `0` | `OP_RETURN` with `0` sats. |
-| `1` | P2TR HTLC lock. The amount is the deposit minus a proportional share of network fees. |
+| `1` | P2TR HTLC lock. Its value in satoshis must equal the quote's `source_amount_lots`. |
 
 The deposit has at least two outputs. Additional outputs can return change. Utexo verifies the user's total charge and the escrow control blocks.
 
@@ -52,15 +61,17 @@ The deposit has at least two outputs. Additional outputs can return change. Utex
 
 ### Key-spend path
 
-Used for deposit input signing, fulfillment, and native transfers.
+Deposits, fulfillments, and native transfers can spend P2TR inputs through the key path. P2WPKH deposit inputs use ECDSA.
 
-Witness:
+The P2TR key-path witness contains one Schnorr signature.
 
 ```text
 [schnorr_signature]
 ```
 
 ### Resolver withdraw (script-path)
+
+Set `TAP_INTERNAL_KEY` to the lock's internal key from the control block. The lock address encodes the tweaked output key. Include the withdraw leaf and its control block in `TAP_LEAF_SCRIPT` and the tree's Merkle root in `TAP_MERKLE_ROOT`. Omit `WITNESS_SCRIPT` from the withdrawal PSBT.
 
 Witness:
 
@@ -88,4 +99,4 @@ The refund transaction uses `nLockTime = deadline + 1` and this witness stack:
 
 ## Fees
 
-The resolver supplies the deposit PSBT and chooses its fee rate. The API does not publish a fixed fee rate or a per-input fee table. The returned PSBT determines the user's Bitcoin charge and change.
+The resolver chooses the deposit fee rate. For `Permit`, the resolver adds an input from its own wallet to cover the network fee before returning the PSBT. For `UserBroadcast`, the user's inputs cover the quoted amount and the network fee. The lock output holds the full quoted amount in both flows.
