@@ -91,6 +91,50 @@
     {
       "source": "/sdk/rgb-lightning-sdk",
       "destination": "/sdk/wdk-rgb-lightning"
+    },
+    {
+      "source": "/getting-started/editor",
+      "destination": "/getting-started/product-suite"
+    },
+    {
+      "source": "/getting-started/editor/bridge",
+      "destination": "/product-suite/mint"
+    },
+    {
+      "source": "/getting-started/editor/cloud",
+      "destination": "/product-suite/RLN-overview"
+    },
+    {
+      "source": "/getting-started/editor/cloud/access-token-authorization",
+      "destination": "/access-token-authorization/create-api-token"
+    },
+    {
+      "source": "/getting-started/editor/cloud/cloud-api",
+      "destination": "/access-token-authorization/cloud-api"
+    },
+    {
+      "source": "/getting-started/editor/cloud/getting-started/upgrade-rln-node",
+      "destination": "/cloud/rln-node/upgrade-rln-node"
+    },
+    {
+      "source": "/getting-started/editor/cloud/rgb-lightning-node-api",
+      "destination": "/rgb-lightning-node/rgb-lightning-node-api"
+    },
+    {
+      "source": "/getting-started/editor/cloud/webhooks",
+      "destination": "/cloud/webhooks"
+    },
+    {
+      "source": "/getting-started/editor/sdk/utexo-sdk",
+      "destination": "/sdk/rgb-sdk"
+    },
+    {
+      "source": "/product-suite/cloud",
+      "destination": "/product-suite/RLN-overview"
+    },
+    {
+      "source": "/the-problem",
+      "destination": "/getting-started/the-problem"
     }
   ],
   "navigation": {
