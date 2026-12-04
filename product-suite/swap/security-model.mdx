@@ -1,14 +1,16 @@
 ---
 title: "Swap security model"
-description: "How deposit type, escrow release, and refund deadlines affect swap settlement."
+description: "How escrow release and refund deadlines affect swap settlement."
 sidebarTitle: "Security model"
 ---
 
-The quote's `deposit_type` determines how source funds are held. Escrowed and direct deposits have different protections.
+Utexo Swap uses escrow for standard swaps and atomic settlement for optimized same-chain swaps.
 
 ## Escrowed deposits
 
 An escrowed standard swap locks source funds under chain-specific settlement rules. After Utexo verifies destination fulfillment, it reveals the secret that permits the resolver to claim the source funds.
+
+When a user funds a provided escrow address, the funds remain subject to the same claim and refund conditions.
 
 | Network | Source settlement |
 | --- | --- |
@@ -17,12 +19,6 @@ An escrowed standard swap locks source funds under chain-specific settlement rul
 | Bitcoin | A Taproot HTLC output contains a secret-based claim path and refund paths. |
 
 The source deposit, destination fulfillment, and source withdrawal are separate on-chain transactions. A refund requires an on-chain transaction. A standard cross-chain swap does not revert both chains as one atomic transaction.
-
-## Direct deposits
-
-A `direct` deposit transfers source funds to the resolver without the source-chain escrow protection described above. Quote selection can return this deposit type for a permit-flow affiliate when the resolver supports direct deposits.
-
-The affiliate does not select `deposit_type` in the quote request. The returned quote records the selected deposit type.
 
 ## Optimized same-chain swaps
 

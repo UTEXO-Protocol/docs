@@ -18,7 +18,7 @@ Sign a Permit2 approval so the resolver can spend the quoted source amount under
 4. Convert witness integers according to their declared types. Include nested structs such as `SwapWitness.request`.
 5. Sign the message and submit the signature as a `permit2` approval.
 
-Keep address and byte fields unchanged. `witness_hash` is not the message to sign. The witness can be `DepositWitness`, `DepositDexWitness`, `SwapWitness`, `DirectTransferWitness`, or `DirectTransferDexWitness`.
+Keep address and byte fields unchanged. `witness_hash` is not the message to sign. The witness can be `DepositWitness`, `DepositDexWitness`, or `SwapWitness`.
 
 <Note>
   The current API returns `domain.version: "1"` for EVM, but the Permit2 verifier excludes `version` from its domain. Build a domain with only `name`, `chainId`, and `verifyingContract`, as below. Use the returned `chainId`, not the Utexo network ID.

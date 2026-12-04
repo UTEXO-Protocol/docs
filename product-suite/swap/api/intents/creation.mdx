@@ -26,7 +26,7 @@ An intent uses a quote owned by the authenticated affiliate. A quote can create 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `quote_id` | string | Yes | UUID from the [quote response](/product-suite/swap/api/quotes). |
-| `user_source_address` | string | Yes | Address that supplies the source tokens. |
+| `user_source_address` | string | Yes | Address that supplies the source tokens. For BTC deposits, use a [native SegWit or Taproot address](/product-suite/swap/resolver-integration/bitcoin-settlement#psbt-inputs). P2SH and legacy addresses return error code `26`. |
 | `user_destination_address` | string | Yes | Address on the destination network that receives the output tokens. |
 | `refund_address` | string | Yes | Address on the source network that receives a refund. |
 | `user_source_public_key` | string | For Bitcoin | Public key for a Bitcoin source, including [RGB USDT](/product-suite/swap/api/intents/approvals/rgb). Solana uses `user_source_address` as the public key. |
@@ -110,7 +110,7 @@ For `broadcast`, `params_to_sign` is `{}`. `deposit_tx_data` uses a case-sensiti
 | `Psbt` | `bitcoin_psbt`, `inputs_to_sign` |
 | `RgbLock` | `witness_invoice` |
 
-`bitcoin_psbt` contains `psbt`, `x_only_public_key`, `refund_control_block`, and `fast_refund_control_block`. The three Taproot metadata fields can be `null`.
+`bitcoin_psbt` contains `psbt`, `x_only_public_key`, `refund_control_block`, and `fast_refund_control_block`. For escrowed deposits, all three Taproot metadata fields are required.
 
 An RGB response includes these fields:
 

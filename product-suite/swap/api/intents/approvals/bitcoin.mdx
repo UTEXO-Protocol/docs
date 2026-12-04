@@ -1,10 +1,14 @@
 ---
 title: "Sign a Bitcoin intent"
-description: "Sign only the user's inputs in the protocol-built PSBT that funds the Bitcoin HTLC deposit."
+description: "Sign the user's inputs in the resolver's Bitcoin deposit PSBT and submit it to Utexo."
 sidebarTitle: "Bitcoin"
 ---
 
 Sign the user inputs in the returned PSBT when `approval_mechanism` is `htlc`. Preserve existing signatures and transaction data, then submit the signed PSBT as a `psbt` approval. This procedure applies to the approval flow. For `broadcast`, use [Report a user deposit](/product-suite/swap/api/intents/deposits).
+
+<Note>
+  When you [create a Bitcoin intent](/product-suite/swap/api/intents/creation), supply `user_source_public_key` and a native SegWit or Taproot source address. For P2WSH, the resolver needs the witness script. Intent creation rejects P2SH source addresses (mainnet prefix `3`) and legacy ones (prefix `1`) with error code `26`.
+</Note>
 
 ## Signing process
 
@@ -14,7 +18,7 @@ When `approval_mechanism` is `htlc`, `params_to_sign` contains a Base64-encoded 
 2. Load the user's signing key.
 3. Iterate over the input indexes listed in `params_to_sign.inputs`.
 4. For each input, read the referenced UTXO data from the PSBT (amount, script, and Taproot data where applicable).
-5. Compute the signature hash and produce the witness signature: a Schnorr signature for Taproot (P2TR key-path) inputs, or an ECDSA signature for P2WPKH inputs.
+5. Sign P2WPKH inputs with ECDSA and P2TR key-path inputs with Schnorr. For P2WSH or a P2TR script-path spend, provide the signatures the spending script requires.
 6. Insert the signatures into the corresponding inputs without modifying any other transaction data.
 7. Serialize the PSBT back to Base64 and submit it as the approval.
 
@@ -60,7 +64,3 @@ await fetch(`https://stage.api.swap.utexo.com/affiliate/v1/intents/${intentId}/a
 	body: JSON.stringify({ type: "psbt", signed_data: signedPsbtBase64 }),
 });
 ```
-
-<Note>
-  Bitcoin requires `user_source_public_key` when [creating the intent](/product-suite/swap/api/intents/creation).
-</Note>
