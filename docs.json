@@ -135,6 +135,18 @@
     {
       "source": "/the-problem",
       "destination": "/getting-started/the-problem"
+    },
+    {
+      "source": "/getting-started/editor/swap",
+      "destination": "/product-suite/swap"
+    },
+    {
+      "source": "/security/rin-remote-signer",
+      "destination": "/security/rln-remote-signer"
+    },
+    {
+      "source": "/rgb-lightning-node/rgb-node-api",
+      "destination": "/rgb-lightning-node/rgb-lightning-node-api"
     }
   ],
   "navigation": {

@@ -21,7 +21,7 @@ Utexo is built on a layered stack. Each layer has a distinct and non-overlapping
 | Mint | USDT Cross-chain connectivity | Inbound and outbound transfers between the RGB layer and Arbitrum (USDT0 hub), with Ethereum, Polygon PoS, Plasma and Tron reached through USDT0 / LayerZero |
 | Swap | Cross-chain swap | Intent-based cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana |
 
-In the Utexo model, ownership proofs are validated locally by users' wallets (client-side validation), and each transfer is anchored by an ordinary Bitcoin transaction that carries a cryptographic commitment. There is no global state to synchronise. Each transfer is a direct exchange between sender and receiver, verified against those commitments.
+In the Utexo model, ownership proofs are validated locally by users' wallets (client-side validation), and each transfer is anchored by an ordinary Bitcoin transaction that carries a cryptographic commitment. There is no global state to synchronize. Each transfer is a direct exchange between sender and receiver, verified against those commitments.
 
 ## Bitcoin
 
@@ -33,7 +33,7 @@ It handles correctness, finality and dispute resolution, acting as the foundatio
 
 - Individual payments, asset transfers, and balances are not recorded on-chain. Only compact cryptographic commitments derived from Utexo activity are anchored to Bitcoin in the form of UTXOs, indistinguishable from other ordinary metadata.
 - By anchoring state commitments to Bitcoin via RGB, Utexo ensures that execution taking place off-chain cannot be arbitrarily rewritten or manipulated without detection.
-- This model minimises on-chain footprint while preserving the ability to prove that off-chain execution followed the agreed rules, remaining accountable to a globally verifiable settlement layer.
+- This model minimizes on-chain footprint while preserving the ability to prove that off-chain execution followed the agreed rules, remaining accountable to a globally verifiable settlement layer.
 
 <Info>
   If off-chain execution were to fail, stall, or behave maliciously, participants retain the ability to fall back to Bitcoin-backed guarantees. This approach allows Utexo to scale payment activity without compromising on the long-term trust model that Bitcoin provides.
@@ -96,7 +96,7 @@ The signer nodes share one enclave codebase, the Enclave Signer, and a REST Gate
 
 ## Swap
 
-Utexo Swap is an intent-based liquidity layer for cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana. Resolvers compete to price and fulfill each swap, and every swap settles through a dedicated escrow on the source chain, reducing reliance on centralised venues for rebalancing and conversion.
+Utexo Swap is an intent-based liquidity layer for cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana. Resolvers compete to price and fulfill each swap, and every swap settles through a dedicated escrow on the source chain, reducing reliance on centralized venues for rebalancing and conversion.
 
 **How it works:**
 
@@ -104,7 +104,7 @@ Swap uses an intent-based execution model with two participants: the **user**, w
 
 1. **Quote** - The user requests a quote for their desired currency pair and amount via the Utexo Swap API. The API returns a time-limited execution estimate with all pricing information.
 2. **Intent creation** - The user creates a structured intent specifying their addresses and the agreed quote identifier, representing their intention to execute the swap under the quoted conditions.
-3. **Signing** - The user signs the intent off-chain, cryptographically authorising resolvers to execute the swap according to the quoted conditions.
+3. **Signing** - The user signs the intent off-chain, cryptographically authorizing resolvers to execute the swap according to the quoted conditions.
 4. **Execution** - Utexo notifies the winning resolver, who deposits assets into a per-swap escrow contract. Funds are only released once fulfillment is verified on-chain. The swap either completes in full or reverts, there is no partial execution risk.
 
 **Key properties:**
