@@ -1,0 +1,191 @@
+---
+title: "Affiliate fees"
+description: "Earn a fee on swaps you route through Utexo Swap: defaults, per-quote rates, tracking, and settlement."
+sidebarTitle: "Affiliate fees"
+---
+
+This page is for wallets, exchanges, and apps that integrate Utexo Swap through the affiliate API and want to charge a fee on their users' swaps.
+
+## How fees work
+
+A quote can carry three kinds of fees. Each one is identified by a name.
+
+| Fee | Name in the API | When it applies |
+| --- | --- | --- |
+| Your default fee | Your affiliate name | On every quote if you have a saved default, unless the request overrides it |
+| Client fee | The name saved for that client | Only when overrides are enabled and the request lists the client |
+| Utexo swap fee | `protocol` | On every quote, unless Utexo has set your rate to zero. Requests can't change it |
+
+A client is a sub-affiliate, such as an app that swaps through your integration. Every fee has a saved setting with a rate in basis points, a network, and a token. The network and token define the asset the fee is counted in. `100` basis points equal 1%.
+
+Utexo sends the same fee names, rates, networks, and tokens to every resolver it asks for a quote, and discards any quote that changes them. Resolvers supply the estimated amounts, so `fee_amount_lots` can differ between quotes.
+
+## Before you start
+
+1. Get an API key and send it in the `X-API-Key` header from your server. See [Authorization](/product-suite/swap/development/authorization).
+2. Agree your fee settings with Utexo: your affiliate name, your default fee, and the name, rate, network, and token for each client. **[TBD: how affiliates submit and change fee settings]**
+3. If you want to set rates per quote, ask Utexo to enable fee overrides. They are off for new affiliates.
+
+## Set fees on a quote
+
+### Use your default fee
+
+Omit `affiliate_fees` or set it to `null`. The quote uses your saved default, if you have one, and the Utexo swap fee.
+
+### Set rates for one quote
+
+With overrides enabled, pass `affiliate_fees` to [`POST /affiliate/v1/quotes/best`](/product-suite/swap/api/quotes) as an array:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | Yes | Your affiliate name or a saved client name. Names are case-sensitive. |
+| `fee_bps` | string | Yes | Rate for this quote, as a whole number of basis points. `"0"` removes the fee from this quote. A client's saved rate is never used as a fallback. |
+
+The request changes only the rate. The network and token come from the saved setting.
+
+```json
+{
+	"source_chain": 1,
+	"source_token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+	"dest_chain": 2,
+	"dest_token": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+	"amount": 1000,
+	"slippage_bps": "50",
+	"swap_type": "standard",
+	"affiliate_fees": [
+		{ "name": "client-a", "fee_bps": "7" }
+	]
+}
+```
+
+For an affiliate named `example-wallet` with a saved default of 20 basis points and a saved client `client-a`:
+
+| `affiliate_fees` in the request | Your fees on the quote |
+| --- | --- |
+| Omitted, `null`, or `[]` | `example-wallet` at 20 |
+| `client-a` at `"7"` | `example-wallet` at 20 and `client-a` at 7 |
+| `example-wallet` at `"15"` and `client-a` at `"7"` | `example-wallet` at 15 and `client-a` at 7 |
+| `example-wallet` at `"0"` | None |
+
+The Utexo swap fee is added to these unless its rate is zero.
+
+<Warning>
+  If overrides are not enabled for your affiliate, the API ignores a correctly formatted `affiliate_fees` list without an error. The quote uses your saved default, if you have one, and the Utexo swap fee. Check `affiliate_fees` in the response before you show a price to the user.
+</Warning>
+
+### Read the fees in the response
+
+In the response, `affiliate_fees` is an object keyed by name. This excerpt matches the request above. Rates and amounts are examples only.
+
+```json
+{
+	"affiliate_fees": {
+		"example-wallet": {
+			"fee_bps": "20",
+			"network_id": 1,
+			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+			"fee_amount_lots": "2000000",
+			"fee_amount_decimals": 6
+		},
+		"client-a": {
+			"fee_bps": "7",
+			"network_id": 1,
+			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+			"fee_amount_lots": "700000",
+			"fee_amount_decimals": 6
+		},
+		"protocol": {
+			"fee_bps": "10",
+			"network_id": 1,
+			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+			"fee_amount_lots": "1000000",
+			"fee_amount_decimals": 6
+		}
+	}
+}
+```
+
+`fee_amount_lots` is the fee in the smallest unit of that entry's `token`. Entries can use different tokens. Use this value instead of calculating the fee yourself. Fees with a zero rate are left out. If no fee applies, `affiliate_fees` is `null` or `{}`.
+
+## Track fees
+
+Creating an [intent](/product-suite/swap/api/intents/creation) copies the quote's fees to the intent. To change them, request a new quote.
+
+[`GET /affiliate/v1/swaps/intents/{intent_id}`](/product-suite/swap/api/intents/status) returns them in the `fees` array, with one record per name. [Swap history](/product-suite/swap/api/swap-history) returns the same records for each swap. The status-only endpoint does not include fees.
+
+This excerpt shows one record. The full array for the quote above also has records for `client-a` and `protocol`.
+
+```json
+{
+	"fees": [
+		{
+			"intent_id": "ad663b54-8fc3-4ab9-992f-00705fc83643",
+			"sub_affiliate_id": "example-wallet",
+			"fee_bps": "20",
+			"network_id": 1,
+			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+			"fee_amount_lots": "2000000",
+			"fee_amount_decimals": 6,
+			"status": "ToSettle"
+		}
+	]
+}
+```
+
+`sub_affiliate_id` is the fee's name: yours, a client's, or `protocol`.
+
+| Fee status | Meaning |
+| --- | --- |
+| `Created` | The fee was recorded with the intent. |
+| `ToSettle` | The user received the destination tokens, and the fee is waiting for settlement. |
+| `Cancelled` | A refund was started for the swap. |
+| `Settled` | The fee has been settled. No automatic process sets this status yet. |
+
+A fee can stay `Created` when a swap does not complete, for example when the intent is declined or lapses, or when a late deposit is refunded manually. Check the intent `status` together with the fee `status`.
+
+<Note>
+  On `optimized` same-chain swaps, the fee stays `Created` after the swap reaches `Fulfilled`. If you omit `swap_type`, the API can select `optimized`, so check `swap_type` in the quote. **[TBD: confirm whether this is intended]**
+</Note>
+
+## Settlement
+
+| Available now | Not available yet |
+| --- | --- |
+| Fees calculated on each quote | Automatic payouts to affiliate addresses |
+| Fees recorded on each intent | An automatic payout schedule |
+| Fee status up to `ToSettle` or `Cancelled` | Automatic updates to `Settled` |
+
+A `ToSettle` status does not mean that a payout has been sent or scheduled.
+
+**[TBD: how earned fees are paid until automatic settlement is available, including who starts the payout, how often, any minimum, and how a payout is confirmed]**
+
+## Limits and errors
+
+- Rates are whole numbers of basis points, sent as strings.
+- All fees on a quote, including the Utexo swap fee, must total less than 10,000 basis points.
+- `protocol` is reserved. You can't use it as a name in `affiliate_fees`.
+- Each name can appear once per request and must have a saved fee setting.
+
+| Code | HTTP | Cause | What to do |
+| --- | --- | --- | --- |
+| `57` | `400` | The request lists `protocol`. | Remove it. |
+| `59` | `400` | The fees total 10,000 basis points or more. | Lower the rates in the request. If your saved fees alone reach the limit, contact Utexo. |
+| `80` | `400` | A name has no saved fee setting. | Check the spelling, or ask Utexo to add the client. |
+| `82` | `400` | A name is listed more than once. | List each name once. |
+| `81` | `503` | The Utexo swap fee is not configured for your affiliate. | Contact Utexo. |
+| `7` | `404` | With `"entity": "Quote"`, no resolver returned a usable quote. | Request a new quote later, or try another pair or amount. |
+
+Codes `57`, `80`, and `82` are returned only when overrides are enabled. The error body does not say which name caused the problem:
+
+```json
+{
+	"code": 59,
+	"message": "Invalid fee bps provided",
+	"entity": "Affiliate",
+	"details": null
+}
+```
+
+If `affiliate_fees` is an object, or `fee_bps` is a number or a string such as `"1.5"`, the API returns HTTP `400` without this error body.
+
+See [Errors](/product-suite/swap/development/errors) for other codes.
