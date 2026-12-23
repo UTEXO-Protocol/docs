@@ -1,0 +1,242 @@
+{
+  "name": "BridgedFungibleAsset",
+  "schemaId": "rgb:sch:8bXZ1WTxWbsiG6iaHXJppEOlTPV46BWbtyc4mHCOBIk#british-organic-hippie",
+  "schemaIdHex": "f1b5d9d564f159bb221ba89a1d7269a443a54cf578e8159bb7273898708e0489",
+  "metaTypes": {
+    "beforeBlock": {
+      "id": 1003,
+      "type": "RGBBridge.BlockNumber",
+      "semId": "semid:mqw6x3V9-fX6ZKFT-kM~6Wa7-043_mdY-t93~4kN-mU4Jeeo#plasma-candle-radio"
+    }
+  },
+  "globalTypes": {
+    "terms": {
+      "id": 2001,
+      "type": "RGBContract.ContractTerms",
+      "semId": "semid:W4vHVDgy-BUodIr6-UImvnU4-sTOiaIH-LpGEwJ4-eOBcbPc#temple-jamaica-medical",
+      "maxItems": 1
+    },
+    "issuedSupply": {
+      "id": 2010,
+      "type": "RGBContract.Amount",
+      "semId": "semid:iIxYZWM6-8TuVt80-ajYry2s-HcFAuXc-lHZ1Nrz-x1EcjoQ#monica-tornado-page",
+      "maxItems": 16777215
+    },
+    "linkedFromContract": {
+      "id": 2013,
+      "type": "RGBCommit.ContractId",
+      "semId": "semid:nwgsSTrI-AqK6xd3-cCyJ8IK-_U1GjES-M8aWiHg-vcL1OjI#uniform-welcome-papa",
+      "maxItems": 1
+    },
+    "linkedToContract": {
+      "id": 2014,
+      "type": "RGBCommit.ContractId",
+      "semId": "semid:nwgsSTrI-AqK6xd3-cCyJ8IK-_U1GjES-M8aWiHg-vcL1OjI#uniform-welcome-papa",
+      "maxItems": 1
+    },
+    "burnedAsset": {
+      "id": 2015,
+      "type": "RGBContract.Amount",
+      "semId": "semid:iIxYZWM6-8TuVt80-ajYry2s-HcFAuXc-lHZ1Nrz-x1EcjoQ#monica-tornado-page",
+      "maxItems": 16777215
+    },
+    "name": {
+      "id": 3001,
+      "type": "RGBContract.Name",
+      "semId": "semid:gF7FvFMS-yEGQRF2-haqHAig-njAOgyO-s_uaiNC-CimtAD0#lexicon-monitor-madonna",
+      "maxItems": 1
+    },
+    "details": {
+      "id": 3004,
+      "type": "RGBContract.Details",
+      "semId": "semid:Pytyt8Sv-GmMMttP-~CIuvNR-CT7kZbn-n1HKmEA-guRJ1_Q#trivial-halt-nobody",
+      "maxItems": 1
+    },
+    "precision": {
+      "id": 3005,
+      "type": "RGBContract.Precision",
+      "semId": "semid:XQPEF42p-jn4~OvN-D45l9dC-AdEfQnM-s__orBL-jj~xXyI#vendor-anita-british",
+      "maxItems": 1
+    },
+    "bridgeLocation": {
+      "id": 3008,
+      "type": "RGBBridge.BridgeLocation",
+      "semId": "semid:tKKJ93pS-9RkEL2O-jSBCo5_-P2IUT4O-DlFzeER-_5yd6xY#ruby-radical-spell",
+      "maxItems": 1
+    },
+    "burnReason": {
+      "id": 3009,
+      "type": "RGBBurn.BurnReason",
+      "semId": "semid:i0zDvLvU-w2ljGKr-2nvivig-sddZy63-ZUOry3D-d0sQAA8#silicon-marion-venice",
+      "maxItems": 16777215
+    },
+    "rejectList": {
+      "id": 3010,
+      "type": "RGBBridge.RejectListLocation",
+      "semId": "semid:OGaLqZqv-nkepID5-0irBfnl-NOpGkX8-E2ES1JG-WBPR_08#james-arizona-chess",
+      "maxItems": 1
+    },
+    "ticker": {
+      "id": 3011,
+      "type": "RGBUnicodeTicker.UnicodeTicker",
+      "semId": "semid:RefF7Vdp-aE_lB3b-N91FiEI-xLN7tmq-9FKB_Ez-pkhxz3Y#frog-diego-quasi",
+      "maxItems": 1
+    }
+  },
+  "ownedTypes": {
+    "assetOwner": {
+      "id": 4000,
+      "state": "Fungible(Unsigned64Bit)",
+      "defaultTransition": "transfer"
+    },
+    "linkRight": {
+      "id": 4012,
+      "state": "Declarative",
+      "defaultTransition": "transferLink"
+    },
+    "mintRight": {
+      "id": 4013,
+      "state": "Declarative",
+      "defaultTransition": "propagate"
+    }
+  },
+  "genesis": {
+    "globals": {
+      "terms": "Once",
+      "linkedFromContract": "NoneOrOnce",
+      "name": "Once",
+      "details": "NoneOrOnce",
+      "precision": "Once",
+      "bridgeLocation": "Once",
+      "rejectList": "NoneOrOnce",
+      "ticker": "NoneOrOnce"
+    },
+    "assignments": {
+      "linkRight": "NoneOrOnce",
+      "mintRight": "OnceOrMore"
+    },
+    "validator": null
+  },
+  "transitions": {
+    "burn": {
+      "id": 8010,
+      "metadata": [],
+      "globals": {
+        "burnedAsset": "NoneOrOnce",
+        "burnReason": "NoneOrOnce"
+      },
+      "inputs": {
+        "assetOwner": "NoneOrMore",
+        "linkRight": "NoneOrOnce",
+        "mintRight": "NoneOrMore"
+      },
+      "assignments": {},
+      "validator": "0 @ alu:W9Hi9zhA-gUjLYzF-NhR4Yfj-tNdewvr-ID9ub3O-L22NOiM#torso-friend-morgan"
+    },
+    "link": {
+      "id": 8012,
+      "metadata": [],
+      "globals": {
+        "linkedToContract": "Once"
+      },
+      "inputs": {
+        "linkRight": "Once"
+      },
+      "assignments": {},
+      "validator": null
+    },
+    "mint": {
+      "id": 8013,
+      "metadata": [
+        "beforeBlock"
+      ],
+      "globals": {
+        "issuedSupply": "Once"
+      },
+      "inputs": {
+        "mintRight": "Once"
+      },
+      "assignments": {
+        "assetOwner": "OnceOrMore"
+      },
+      "validator": "0 @ alu:J7VIDol0-~Ajyj93-H_GVx5y-RGUYpuS-hd1K4G8-wBg~usQ#solar-soviet-exodus"
+    },
+    "propagate": {
+      "id": 8014,
+      "metadata": [],
+      "globals": {},
+      "inputs": {
+        "mintRight": "Once"
+      },
+      "assignments": {
+        "mintRight": "OnceOrMore"
+      },
+      "validator": null
+    },
+    "transferLink": {
+      "id": 8016,
+      "metadata": [],
+      "globals": {},
+      "inputs": {
+        "linkRight": "Once"
+      },
+      "assignments": {
+        "linkRight": "Once"
+      },
+      "validator": null
+    },
+    "transfer": {
+      "id": 10000,
+      "metadata": [],
+      "globals": {},
+      "inputs": {
+        "assetOwner": "NoneOrMore"
+      },
+      "assignments": {
+        "assetOwner": "NoneOrMore"
+      },
+      "validator": "0 @ alu:Q6d_Yx4G-KcYDHUi-cva6326-u~Y190j-tKbdtW9-Cz5I6S4#easy-square-open"
+    }
+  },
+  "defaultAssignment": "assetOwner",
+  "typeLibs": [
+    {
+      "name": "RGBContract",
+      "id": "stl:BVTW_R~C-ynXP70a-OlhwXa8-SbXktmr-u912vW1-ztIyxhk#mayor-ballet-flood"
+    },
+    {
+      "name": "RGBCommit",
+      "id": "stl:CHQUU58q-LWimJUC-ERHEGFm-KVBlDqn-C7kbSsc-P2q5seI#arthur-channel-romeo"
+    },
+    {
+      "name": "RGBBridge",
+      "id": "stl:CkWw9P6D-MKXvLbm-xSRhB1r-Zoeo53B-wG1wqLs-p19n3dI#freddie-picture-turtle"
+    },
+    {
+      "name": "RGBUnicodeTicker",
+      "id": "stl:GWV~FYi1-9xb8koj-TPnA3zm-x4MV4Ry-2~Ne8HU-ffOWViw#stretch-lima-member"
+    },
+    {
+      "name": "RGBBurn",
+      "id": "stl:TqrElAR0-4sPucVX-mOfyc8S-GZtt8oY-v96lm8R-r6pCNeI#gray-brain-clever"
+    },
+    {
+      "name": "Std",
+      "id": "stl:gonrTQ8L-cFSvdEs-F6MHXnS-MDplxjy-8_lZ5j5-_lY8MWo#delete-roman-hair"
+    },
+    {
+      "name": "Bitcoin",
+      "id": "stl:5beZGNHZ-2bZ5duq-VkB5z1E-QmrHovl-Elx0Y~n-uDyOtwI#nice-philips-genius"
+    }
+  ],
+  "scripts": [
+    "alu:J7VIDol0-~Ajyj93-H_GVx5y-RGUYpuS-hd1K4G8-wBg~usQ#solar-soviet-exodus",
+    "alu:Q6d_Yx4G-KcYDHUi-cva6326-u~Y190j-tKbdtW9-Cz5I6S4#easy-square-open",
+    "alu:W9Hi9zhA-gUjLYzF-NhR4Yfj-tNdewvr-ID9ub3O-L22NOiM#torso-friend-morgan"
+  ],
+  "source": {
+    "crate": "rgb-schemas 0.11.2-rc.4",
+    "commit": "97b9a3cc3c52a396ed259743cda145f4048acb89",
+    "rgbLib": "0.3.0-beta.9"
+  }
+}
