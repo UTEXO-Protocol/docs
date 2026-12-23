@@ -54,7 +54,7 @@ A wallet on [rgb-lib](https://github.com/RGB-Tools/rgb-lib) 0.3.0-beta.9 needs o
     The wallet now knows the asset and can create invoices for it.
   </Step>
   <Step title="Set an Arbitrum RPC endpoint">
-    When the wallet goes online, set an RPC endpoint for chain `42161` in `evm_chains`. The wallet checks mints through it, so use one you trust.
+    When the wallet goes online, set an RPC endpoint for chain `42161` in `evm_chains`. The wallet checks mints and reads the reject list through it, so use one you trust. The endpoint must serve contract state at the latest finalized block, which some pruned nodes do not.
   </Step>
 </Steps>
 
