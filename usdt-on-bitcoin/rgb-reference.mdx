@@ -44,7 +44,7 @@ The genesis creates no supply. Its timestamp is `1798045316`, 23 December 2026, 
 | --- | ---: | --- | --- | --- |
 | `transfer` | 10000 | `assetOwner` | `assetOwner` | Inputs equal outputs |
 | `mint` | 8013 | One `mintRight` | `assetOwner`, `issuedSupply` | Outputs equal `issuedSupply`; pushes a claim for the bridge lock |
-| `burn` | 8010 | `assetOwner`, `mintRight`, or `linkRight` | Optional `burnedAsset` and `burnReason` | Inputs equal `burnedAsset`, which cannot be 0 |
+| `burn` | 8010 | `assetOwner`, `mintRight`, and/or `linkRight` | Optional `burnedAsset` and `burnReason` | Inputs equal `burnedAsset`, which cannot be 0 |
 | `propagate` | 8014 | One `mintRight` | One or more `mintRight` | None |
 | `link` | 8012 | `linkRight` | `linkedToContract` | None |
 | `transferLink` | 8016 | `linkRight` | `linkRight` | None |
