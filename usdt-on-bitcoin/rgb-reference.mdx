@@ -53,5 +53,5 @@ The genesis creates no supply. Its timestamp is `1798045316`, 23 December 2026, 
 | ---: | --- |
 | 0 | Transfer inputs and outputs differ |
 | 1 | Minted amount differs from `issuedSupply` |
-| 40 | Burned amount differs from `burnedAsset` |
-| 41 | `burnedAsset` is 0 |
+| 40 | `burnedAsset` is 0, or differs from the burned amount |
+| 41 | `burnedAsset` is missing, but `assetOwner` allocations are burned |
