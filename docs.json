@@ -164,6 +164,13 @@
         ]
       },
       {
+        "group": "USDT on Bitcoin",
+        "pages": [
+          "usdt-on-bitcoin/overview",
+          "usdt-on-bitcoin/rgb-reference"
+        ]
+      },
+      {
         "group": "Product Suite",
         "pages": [
           "getting-started/product-suite",

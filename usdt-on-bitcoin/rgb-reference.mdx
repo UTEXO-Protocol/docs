@@ -1,0 +1,57 @@
+---
+title: "RGB Reference"
+description: "The RGB schema and genesis of USDT on Bitcoin, for teams that integrate the RGB protocol directly."
+---
+
+<Info>
+  This page is only for teams that work with the RGB protocol directly. If your wallet uses rgb-lib, the [contract file](/usdt-on-bitcoin/overview#add-it-to-your-wallet) is all you need.
+</Info>
+
+## Schema
+
+| Property | Value |
+| --- | --- |
+| Name | `BridgedFungibleAsset` (BFA) |
+| Schema ID | `rgb:sch:8bXZ1WTxWbsiG6iaHXJppEOlTPV46BWbtyc4mHCOBIk#british-organic-hippie` |
+| Schema ID, hex | `f1b5d9d564f159bb221ba89a1d7269a443a54cf578e8159bb7273898708e0489` |
+| Version | rgb-schemas 0.11.2-rc.4, used by rgb-lib 0.3.0-beta.9 |
+
+The contract file names the schema by its ID and does not include it. Get the schema from its official source:
+
+- [`BridgedFungibleAsset.rgb`](https://github.com/rgb-protocol/rgb-schemas/blob/97b9a3cc3c52a396ed259743cda145f4048acb89/schemata/BridgedFungibleAsset.rgb): the schema, its type libraries, and its validation scripts
+- [`bfa.rs`](https://github.com/rgb-protocol/rgb-schemas/blob/97b9a3cc3c52a396ed259743cda145f4048acb89/src/bfa.rs): the source code
+
+[`bfa-schema.json`](https://github.com/UTEXO-Protocol/docs/blob/main/files/usdt-on-bitcoin/bfa-schema.json) is a readable copy that Utexo generated from the official schema. It lists every type and transition with its ID.
+
+## Genesis
+
+| Field | Type ID | Value |
+| --- | ---: | --- |
+| `ticker` | 3011 | `USDTBitcoin` |
+| `name` | 3001 | `USDTBitcoin` |
+| `precision` | 3005 | 6 |
+| `terms` | 2001 | Empty |
+| `bridgeLocation` | 3008 | `0xa3b7815311c92fc4e5b322b9a42103b0d88f6815` on chain `42161` |
+| `rejectList` | 3010 | `0xa5e6f491a4e7b97c30d191936cb453ba4aa8464a` on chain `42161` |
+| `mintRight` | 4013 | 2 rights |
+| `linkRight` | 4012 | 1 right |
+
+The genesis creates no supply. Its timestamp is `1798045316`, 23 December 2026, 17:01:56 UTC. These values are permanent.
+
+## Transitions
+
+| Transition | ID | Spends | Creates | Script checks |
+| --- | ---: | --- | --- | --- |
+| `transfer` | 10000 | `assetOwner` | `assetOwner` | Inputs equal outputs |
+| `mint` | 8013 | One `mintRight` | `assetOwner`, `issuedSupply` | Outputs equal `issuedSupply`; pushes a claim for the bridge lock |
+| `burn` | 8010 | `assetOwner`, `mintRight`, or `linkRight` | Optional `burnedAsset` and `burnReason` | Inputs equal `burnedAsset`, which cannot be 0 |
+| `propagate` | 8014 | One `mintRight` | One or more `mintRight` | None |
+| `link` | 8012 | `linkRight` | `linkedToContract` | None |
+| `transferLink` | 8016 | `linkRight` | `linkRight` | None |
+
+| Error code | Meaning |
+| ---: | --- |
+| 0 | Transfer inputs and outputs differ |
+| 1 | Minted amount differs from `issuedSupply` |
+| 40 | Burned amount differs from `burnedAsset` |
+| 41 | `burnedAsset` is 0 |
