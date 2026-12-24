@@ -477,7 +477,7 @@ Submit right after the burn. The release waits for 6 Bitcoin confirmations of th
 | `operationId` | keccak256 of the consignment, hex. The [transfer history](#transfer-history) lists the burn under it |
 | `holdReason` | Why a `held` burn waits; omitted otherwise. `outflow_limit`: the release does not fit the outflow allowance or the liquidity now. `above_max_release`: the amount is larger than a single release can be at the current liquidity. `consignment_too_costly`: the signers did not validate the consignment in time |
 
-A burn shows as `FAILED` in the history, and can be unlocked again, when no release goes out within 24 hours, or when the bridge's Bitcoin indexer still does not know its transaction an hour after the unlock (for example, a burn transaction that was never broadcast, replaced or dropped). The time a burn is held does not count.
+A burn shows as `FAILED` in the history, and can be unlocked again, when no release goes out within 24 hours, for example because its Bitcoin transaction was never broadcast, or was replaced or dropped. Depending on the deployment, a burn whose transaction stays unknown to the bridge can fail earlier, after about an hour. The time a burn is held does not count.
 
 **Error Responses**
 
@@ -627,7 +627,7 @@ Returns a page of the mints and burns of your account, from every wallet and net
 | `DEST_OUT` | The destination transaction is out |
 | `SETTLED` | Paid |
 | `HELD` | A burn was accepted, but its release cannot go out now; `holdReason` says why. The bridge sends it once it can |
-| `FAILED` | Failed. A mint is `FAILED` when a deposit arrived but nothing was minted for it, for example a late deposit or a mint not signed before its execution deadline. A burn is `FAILED` when no release went out within 24 hours of the unlock (or of the end of its hold), or when its Bitcoin transaction was still unknown to the bridge an hour after the unlock; it can be unlocked again. A release that a reorg took out is sent again by the bridge |
+| `FAILED` | Failed. A mint is `FAILED` when a deposit arrived but nothing was minted for it, for example a late deposit or a mint not signed before its execution deadline. A burn is `FAILED` when no release went out within 24 hours of the unlock (or of the end of its hold), or, depending on the deployment, when its Bitcoin transaction stayed unknown to the bridge for about an hour; it can be unlocked again. A release that a reorg took out is sent again by the bridge |
 | `BLOCKED` | Screening blocked the deposit of a mint. Nothing is minted |
 | `EXPIRED` | A prepared mint expired without a deposit |
 
