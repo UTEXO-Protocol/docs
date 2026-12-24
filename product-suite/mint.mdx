@@ -16,7 +16,7 @@ The Mint is composed of modular components that together coordinate a fully cros
 
 | Component | Role |
 | --- | --- |
-| **Mint orchestrator** | Tracks all in-flight transfers, routes events between connectors, and drives transfers to completion or cancellation |
+| **Mint orchestrator** | Tracks all in-flight transfers, routes events between connectors, and moves each transfer through its states until it completes, expires or stops |
 | **Connectors** | Chain-specific gRPC services. The EVM connectors watch the bridge contracts for deposits and submit releases. The RGB connector builds and broadcasts mints |
 | **Mint signer** | A signer node whose AWS Nitro Enclave holds the keys controlling the RGB mint rights. It signs a mint only after independently verifying the matching USDT0 deposit on Arbitrum |
 | **Release signer federation** | Independent signer nodes, each in its own AWS Nitro Enclave. An M-of-N quorum must sign every EVM release that follows an RGB burn |
@@ -78,7 +78,7 @@ Separately, a relayer service (`btc-relayer`) feeds headers to `BtcRelay`, an on
 1. The user burns RGB USDT from an RGB wallet, naming the payout destination. The destination and amount are committed in the burn and cannot be changed afterwards.
 2. The user submits the burn consignment to Utexo. The release waits until the Bitcoin transaction anchoring the burn has **6 confirmations**.
 3. Each release signer enclave validates the burn, the full RGB history, the EVM deposit behind every earlier mint, the asset's reject list (if the asset names one), and the Bitcoin inclusion proofs, then signs the release.
-4. With an M-of-N quorum of signatures, `MultisigProxy` calls the bridge. The bridge checks the burn identifier, that enough USDT0 is locked to cover the release, rate limits, and the `BtcRelay` proof, then releases USDT0 with `fundsOut` to the recipient on Arbitrum, or with `lzFundsOut` through USDT0 / LayerZero to another supported network.
+4. With an M-of-N quorum of signatures, `MultisigProxy` calls the bridge. The bridge checks the burn identifier, that enough USDT0 is locked to cover the release, rate limits, and the `BtcRelay` proof, then releases USDT0 with `fundsOut` to the recipient on Arbitrum, or passes it to the USDT0 / LayerZero adapter (`lzFundsOutCall` on `MultisigProxy`) for another supported network.
 
 A burn names its payout target in a 32-byte burn reason: a V1 burn destination, the hash of the destination chain, LayerZero endpoint and recipient. The matching record is sent along with the burn, for a release on Arbitrum or on any other supported network. See [Mint and Burn Integration](/mint/mint-burn-integration#choose-the-burn-destination).
 
