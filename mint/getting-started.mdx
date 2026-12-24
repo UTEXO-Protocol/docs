@@ -1,18 +1,18 @@
 ---
 title: "Getting Started"
-description: "Transfer USDT between Ethereum and the Bitcoin RGB layer using the Utexo Mint."
+description: "Move USDT between supported networks and Bitcoin with the Utexo Mint console."
 ---
 
 <Info>
   This guide is a **UI walkthrough** for using the Utexo Mint interface. If you want to initiate a mint programmatically, see the [Mint API Reference](/product-suite/mint-api-reference) instead.
 </Info>
 
-This guide walks you through both directions of a mint transfer: locking USDT from an EVM wallet and minting it on the Bitcoin RGB layer, and burning it to unlock it again. USDT from Ethereum, Polygon PoS, Plasma and Tron is supported — under the hood, it is routed through the USDT0 / LayerZero protocol to Arbitrum before being locked and minted as RGB USDT on Bitcoin. This routing is handled transparently; from your wallet, the experience is the same regardless of which network you connect from.
+This guide walks you through both directions of a mint transfer: locking USDT from a wallet on a supported network and minting it on the Bitcoin RGB layer, and redeeming (burning) it to unlock it again. A deposit on Arbitrum goes straight to the bridge. A deposit from Ethereum, Polygon PoS, Plasma or Tron is routed through USDT0 / LayerZero to Arbitrum first, which adds a messaging fee and some time. The Mint moves USDT between these networks and Bitcoin only, not from one of them to another.
 
-For now, the Mint runs in the **staging environment**: Arbitrum mainnet on the EVM side and the public [**Bitcoin signet**](/usdt-on-bitcoin/signet) on the Bitcoin side. The only tested route is Arbitrum to Bitcoin (signet). Bitcoin mainnet is not available yet.
+For now, the Mint runs in the **Sandbox environment**: mainnets on the EVM and Tron side, and the public [**Bitcoin signet**](/usdt-on-bitcoin/signet) on the Bitcoin side. The console lists the networks that are open. Minting on Bitcoin mainnet is not available yet.
 
 <Warning>
-  On staging, deposits on Arbitrum use real USDT0, while USDT on Bitcoin is a signet asset. Burn it back to unlock your USDT0. Signet blocks arrive about every 10 minutes, so Bitcoin confirmations take as long as on mainnet. Bitcoin transactions are on [mempool.space/signet](https://mempool.space/signet).
+  In Sandbox, deposits use **real USDT or USDT0**, while USDT on Bitcoin is a signet asset. Redeem it to unlock your USDT0. Signet blocks arrive about every 10 minutes, so Bitcoin confirmations take as long as on mainnet. Bitcoin transactions are on [mempool.space/signet](https://mempool.space/signet).
 </Warning>
 
 <Info>
@@ -25,89 +25,103 @@ Before initiating a transfer, ensure you have the following ready.
 
 **Utexo account**
 
-- Create an account or sign in on [mint.utexo.com](https://mint.utexo.com/auth/login/). The console opens on the **Mint / Burn** page; **Activity** lists your transfers.
-- Until your account completes KYC or KYB on the **Verification** page, you can mint only up to a cumulative limit set by Utexo, shown in your account. The limit can change. Burns do not count against it. Verified accounts also get an **API** page for generating an API key.
+- Accounts are by invitation. Create yours from the invitation link the Utexo team sends you, or [contact Utexo](https://utexo.com/contact-sales) to ask for one. Then sign in on [mint.utexo.com](https://mint.utexo.com/auth/login/). The console has a **Mint** page, a **Redeem** page, and an **Activity** page that lists your transfers.
+- Until your account completes KYC or KYB on the **Verification** page, you can mint only up to a cumulative limit set by Utexo, shown in your account. The limit can change. Redemptions do not count against it. Verified accounts also get an **API** page for managing API keys.
 
-**EVM wallet (browser extension)**
+**Wallet on the source network**
 
-- ETH balance to cover Arbitrum gas fees.
-- USDT balance for the amount you want to mint.
+- The network's native currency for gas: ETH on Arbitrum and Ethereum, POL on Polygon PoS, XPL on Plasma, or TRX on Tron. From a network other than Arbitrum, it also pays the LayerZero messaging fee.
+- USDT or USDT0 balance for the amount you want to mint.
 
 **RGB wallet**
 
 - An RGB wallet that supports the BFA asset schema used by USDT on Bitcoin. See [RGB wallet requirements](/mint/mint-burn-integration#rgb-wallet-requirements).
-- To burn from the console in one step, an RGB Wallet you can connect to the browser that supports V1 burn destinations. Otherwise you burn in your wallet and upload the burn consignment.
+- To redeem from the console in one step, an RGB Wallet you can connect to the browser that supports V1 burn destinations. Otherwise you burn in your wallet and upload the redemption file it exports.
 - BTC balance to cover the RGB transaction fee on the Bitcoin side.
 
 ---
 
-## Ethereum → Bitcoin (RGB): lock and mint
+## Mint: lock USDT and receive USDT on Bitcoin
 
-This direction locks USDT0 on Arbitrum and mints the same amount of RGB USDT to your RGB wallet.
+This direction locks USDT0 on Arbitrum and mints USDT on Bitcoin to your RGB wallet. You receive the deposit less the fees, as shown before you confirm.
 
 ### Step 1: Enter the transfer details
 
-Sign in and open **Mint / Burn**, then choose **Mint**. Connect your EVM wallet and set:
+Sign in and open **Mint**. Connect your wallet on the source network and set:
 
-- **Send:** Blockchain: Arbitrum (or Ethereum, Polygon PoS, Plasma or Tron where available), Token: USDT.
-- **Receive:** Blockchain: Bitcoin (RGB), Token: USDT.
+- **From:** Arbitrum, or Ethereum, Polygon PoS, Plasma or Tron where available. Token: USDT.
+- **To:** Bitcoin (RGB). Token: USDT.
 
 In the **Amount** field, enter the number of USDT tokens to transfer.
 
-For the destination, use an RGB invoice for the USDT asset: let your connected RGB Wallet generate it (approve the request in the wallet), or paste one created in your RGB wallet. Use a new invoice for every mint. Make sure the wallet's BTC balance can cover the network fee.
+The destination is an RGB invoice:
+
+- **With a connected RGB Wallet**, the wallet generates the invoice when you select **Review mint**. Approve the request in the wallet. Depending on the wallet, it is a blinded or a [witness](/getting-started/rgb-concepts#invoices) invoice.
+- **Without one**, paste an invoice created in your RGB wallet. It must have between 12 hours and 30 days left before it expires, and use an RGB proxy that the Mint supports.
+
+Use a new invoice for every mint. An invoice works once, even if your wallet calls it reusable.
 
 ### Step 2: Review and confirm
 
-After filling in the form, a **Transaction Preview** appears with:
+Select **Review mint**. The Mint prepares the mint for your invoice, starts the payment countdown, and shows a summary:
 
-- **You will receive**: estimated USDT amount after fees.
-- **Estimated gas fee**: live network gas cost of the deposit (and approval, if still needed).
-- **Mint commission**: the bridge commission charged by Utexo (see [Fees](#fees)).
+- **Total to receive**: the USDT you get after fees.
+- **Transaction cost**: open it to see the **Estimated gas fee**, the **LayerZero messaging fee** when the route has one, and the **Bridge commission** (see [Fees](#fees)). A gas fee that cannot be measured in advance is calculated in your wallet.
 
-Click **Transfer**. The Mint prepares the mint for your invoice, then your EVM wallet prompts you through two confirmation steps:
+Click **Confirm and sign**. Your wallet prompts you through up to two confirmation steps:
 
-1. **Approve token spending**: authorises the Mint contract to spend your USDT. Click **Confirm**. This step is skipped when the allowance already covers the amount.
+1. **Approve token spending**: authorizes the Mint contract to spend your USDT. Click **Confirm**. This step is skipped when the allowance already covers the amount.
 2. **Confirm the deposit**: review the details and click **Confirm** to submit. Submit it before the prepared mint expires.
+
+<Warning>
+  Send one deposit per mint. If the payment window closes after you submitted a deposit, check your wallet and **Activity** before you pay again: the first deposit can still arrive.
+</Warning>
 
 ### Step 3: Wait for USDT to arrive
 
-The Mint tracks the mint until it completes, also on the **Activity** page. After your deposit is final on Arbitrum, the mint signer signs the mint and the Bitcoin transaction is broadcast. Once it confirms, the USDT appears in your RGB wallet. Settlement time depends on Bitcoin network congestion.
+The Mint tracks the mint until it completes, also on the **Activity** page. After your deposit is final on Arbitrum, the mint signer signs the mint and the Bitcoin transaction is broadcast. Once it confirms, the USDT appears in your RGB wallet. The time depends on the source network and on Bitcoin congestion. If a mint shows as blocked or failed, contact Utexo with the operation ID and do not send another deposit.
 
 ---
 
-## Bitcoin (RGB) → Ethereum: burn and unlock
+## Redeem: burn USDT on Bitcoin and unlock USDT
 
-This direction burns RGB USDT on Bitcoin and unlocks the same amount of USDT0, less fees, on the EVM side.
+This direction burns USDT on Bitcoin and releases the same amount, less fees, on Arbitrum or another supported network.
 
 <Warning>
   A burn cannot be undone. Check the amount the Mint can release before you burn, and name the payout network and recipient carefully: they are committed in the burn and cannot be changed.
 
-  Every burn commits a V1 burn destination: the payout network and recipient. The Mint creates it for you when your connected RGB wallet burns; when you burn in your own wallet, the wallet must support V1 burn destinations and give you the payout details file.
+  Every burn commits a V1 burn destination: the payout network and recipient. **The payout needs that record as well as the burn proof.** The Mint creates it for you when your connected RGB wallet burns. When you burn in your own wallet, the wallet must support V1 burn destinations and export the record. Keep the exported file until the payout arrives.
 </Warning>
 
 ### Step 1: Check what can be released
 
-Sign in and open **Mint / Burn**, then choose **Burn**. Set:
+Sign in and open **Redeem**. Set:
 
-- **Send:** Blockchain: Bitcoin (RGB), Token: USDT.
-- **Receive:** Blockchain: Arbitrum (or Ethereum, Polygon PoS, Plasma or Tron where available), Token: USDT.
+- **From:** Bitcoin (RGB). Token: USDT.
+- **To:** Arbitrum, or Ethereum, Polygon PoS, Plasma or Tron where available. Token: USDT.
 
-Enter the amount and the receiving address. The Mint shows how much it can release right now and the minimum amount. Do not burn more or less than that.
+Enter the amount and the receiving address. The console checks the route's minimum and what the Mint can release right now, and blocks a new redemption outside those limits.
+
+The console cannot check a burn you make in your own wallet. If that burn is larger than the Mint can release now, the payout is **held** until there is enough capacity. There is no fixed time for that. If it is below the minimum, the payout can fail.
 
 ### Step 2: Burn USDT
 
 Choose one of two ways:
 
-- **Burn in RGB Wallet.** With a connected RGB Wallet that supports V1 burn destinations, the console asks the wallet to burn the amount with a V1 destination for the network and address you chose, and submits the burn for you. Approve the burn in the wallet.
-- **Burn in your own wallet.** Burn the amount in your RGB wallet with the payout destination, then export the burn consignment, the file that proves the burn. Keep the payout details file (the V1 burn destination record) that your wallet provides. See [Mint and Burn Integration](/mint/mint-burn-integration#burn-and-unlock).
+- **New redemption.** With a connected RGB Wallet that supports V1 burn destinations, click **Review Redeem**, check the summary, and click **Confirm and Redeem**. The console asks the wallet to burn the amount with a V1 destination for the network and address you chose, and submits the burn for you. Approve the burn in the wallet.
+- **Existing redemption.** Burn the amount in your own RGB wallet with the payout destination, then export the redemption file. A `.utexoburn` file holds both the burn proof and the payout details. A plain consignment file (`.rgb`, `.rgbc` or `.consignment`) holds only the proof. See [Mint and Burn Integration](/mint/mint-burn-integration#burn-and-unlock).
 
-### Step 3: Submit the burn consignment
+### Step 3: Submit the redemption proof
 
-If you burned in your own wallet, upload the burn consignment file in the Mint (and the payout details file, if your wallet provided one). The console verifies the burn first, then submits it. You can submit it right after the burn: the release waits until the Bitcoin transaction anchoring the burn has **6 confirmations**, and the bridge sends it by itself once the burn is final. The amount and the payout destination are read from the burn itself.
+If you burned in your own wallet, upload the redemption file. When an RGB wallet is connected, choose **Existing redemption** first, or load the burn with **From wallet**.
+
+A plain consignment does not contain the payout details. Select the **same** destination network and enter the **same** receiving address that you used for the burn, so that the console can rebuild them. If you do not have them, export the redemption again as `.utexoburn`.
+
+Click **Review Redeem**, check the summary, and click **Submit redemption proof**. The console verifies the burn first, then submits it. You can submit it right after the burn: the release waits until the Bitcoin transaction anchoring the burn has **6 confirmations**, and the bridge sends it by itself once the burn is final. The amount and the payout destination are read from the burn itself.
 
 ### Step 4: Receive USDT
 
-After the release signers approve the release, the funds are sent to the address committed in the burn. For Arbitrum this is USDT0 on Arbitrum; for another network the release goes through USDT0 / LayerZero and arrives in a separate transaction on that network. Follow the progress on the **Activity** page.
+After the release signers approve the release, the funds are sent to the address committed in the burn. For Arbitrum this is USDT0 on Arbitrum; for another network the release goes through USDT0 / LayerZero and arrives in a separate transaction on that network. The commission and minimum in force at payout apply, so after a long hold the amount can differ from the quote. Follow the progress on the **Activity** page.
 
 ---
 
@@ -116,6 +130,6 @@ After the release signers approve the release, the funds are sent to the address
 | Fee type | Description |
 | --- | --- |
 | **Network gas fee** | Variable; priced at live market rates at the time of signing. |
-| **Mint commission** | The bridge commission charged by Utexo: a percentage of the transferred amount plus a base fee. Shown in the Transaction Preview before you confirm. |
+| **Bridge commission** | Charged by Utexo: a percentage of the transferred amount plus a flat fee, set per route. A mint to a witness invoice pays a witness fee as the flat part, instead of the base fee. Shown in the summary before you confirm. |
 | **USDT0 / LayerZero fees** | On a route through USDT0 / LayerZero, the part the OFT keeps and the LayerZero messaging fee. Shown in the quote. |
 | **Bitcoin RGB fee** | Small BTC amount paid by your RGB wallet to settle the RGB transaction on-chain. |

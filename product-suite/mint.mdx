@@ -12,12 +12,12 @@ The Utexo Mint is a cross-chain minting service that moves USDT between supporte
 
 ## How It Works
 
-The Mint is composed of modular, stateless components that together coordinate a fully cross-chain transfer:
+The Mint is composed of modular components that together coordinate a fully cross-chain transfer:
 
 | Component | Role |
 | --- | --- |
-| **Mint orchestrator** | Tracks all in-flight transfers, routes events between connectors, and drives transfers to completion or cancellation |
-| **Connectors** | Chain-specific gRPC services that monitor smart contracts for `FundsIn` events and issue `FundsOut` transactions on the destination chain |
+| **Mint orchestrator** | Tracks all in-flight transfers, routes events between connectors, and moves each transfer through its states until it completes, expires or stops |
+| **Connectors** | Chain-specific gRPC services. The EVM connectors watch the bridge contracts for deposits and submit releases. The RGB connector builds and broadcasts mints |
 | **Mint signer** | A signer node whose AWS Nitro Enclave holds the keys controlling the RGB mint rights. It signs a mint only after independently verifying the matching USDT0 deposit on Arbitrum |
 | **Release signer federation** | Independent signer nodes, each in its own AWS Nitro Enclave. An M-of-N quorum must sign every EVM release that follows an RGB burn |
 | **Enclave Signer** | Cryptographic service running inside an AWS Nitro Enclave; holds private keys in a Trusted Execution Environment (TEE) and signs only after its own checks pass |
@@ -26,11 +26,11 @@ The Mint is composed of modular, stateless components that together coordinate a
 
 ### Mint Orchestrator
 
-The Mint orchestrator is the central coordinator. It tracks all in-flight transfers in a persistent database, processes `FundsIn` events reported by Connectors, and instructs the appropriate destination Connector to issue a`FundsOut` transaction. If a transfer cannot be completed, the orchestrator drives it to safe cancellation.
+The Mint orchestrator is the central coordinator. It tracks all in-flight transfers in a persistent database, processes `FundsIn` events reported by Connectors, and instructs the appropriate Connector to mint on Bitcoin or to release on Arbitrum. A prepared mint that is not paid in time expires. A transfer that cannot proceed stops, or waits, with a status that says why.
 
 ### Connectors
 
-Each supported chain has a dedicated Connector, a stateless gRPC service that watches the chain for `FundsIn` smart contract events and issues`FundsOut` transactions on the destination chain. Connectors do not hold keys or funds. All signing is delegated to the signer enclaves.
+Each connector is a gRPC service for one side of the transfer. The EVM connectors watch the bridge and entrypoint contracts for deposits, and submit signed releases through `MultisigProxy` on Arbitrum. The RGB connector prepares mints and keeps the state of the mint wallet. Connectors do not hold the keys that authorize a mint or a release: the signer enclaves do.
 
 ### Mint signer
 
@@ -46,17 +46,17 @@ Key properties of the signer enclaves:
 
 - **Keys never leave the TEE in plaintext.** All signing happens inside the enclave, with no shell access. The mint signer gets its seed through attested AWS KMS and keeps it only encrypted, in S3. Release signers create their seed inside the enclave and pass it to replicas only through an attested enclave-to-enclave cloning handshake.
 - **In-enclave RGB validation.** Release signers validate the full burn consignment inside the enclave before signing.
-- **In-enclave SPV verification.** The host feeds Bitcoin block headers into each release signer enclave, which builds its own header chain and checks that every Bitcoin transaction of the burn is included and at least 6 blocks deep.
+- **In-enclave SPV verification.** The host feeds Bitcoin block headers into each release signer enclave, which builds its own header chain and checks that every Bitcoin transaction of the burn is included and deep enough: at least 3 blocks in the release images. The bridge itself waits for 6 confirmations of the burn before it releases.
 - **Memory safety.** Secrets are zeroized on drop; the enclave crate enforces `#![deny(unsafe_code)]`.
 
 ### Enclave Signer
 
-The Enclave Signer (`utexo-bridge-enclave`) is the cryptographic service the signer nodes are built on. It runs inside an **AWS Nitro Enclave**, an isolated compute environment with no persistent storage and no shell access. It is built as two separate images, `mint-signer` and `burn-signer`, each with its own seed and its own PCR0 measurement; a mint signer refuses burn requests and a burn signer refuses mint requests. The untrusted host talks to the enclave over vsock, and the enclave reaches the outside only through host vsock proxies pinned to fixed upstreams: an Arbitrum JSON-RPC endpoint (TLS ends inside the enclave), a Bitcoin indexer, and AWS KMS for the mint signer.
+The Enclave Signer ([source](https://github.com/UTEXO-Protocol/enclave-signer)) is the cryptographic service the signer nodes are built on. It runs inside an **AWS Nitro Enclave**, an isolated compute environment with no persistent storage and no shell access. It is built as two separate images, `mint-signer` and `burn-signer`, each with its own seed and its own PCR0 measurement; a mint signer refuses burn requests and a burn signer refuses mint requests. The untrusted host talks to the enclave over vsock, and the enclave reaches the outside only through host vsock proxies pinned to fixed upstreams: an Arbitrum JSON-RPC endpoint (TLS ends inside the enclave), and AWS KMS for the mint signer. The enclave does not query a Bitcoin indexer.
 
 ### Bitcoin headers and BtcRelay
 
 <Note>
-  The staging environment does not run the BTC Relay. The `BtcRelay` checks described in this section apply to the production deployment.
+  The Sandbox environment does not run the BTC Relay. The `BtcRelay` checks described in this section apply to the production deployment.
 </Note>
 
 Each release signer enclave keeps its own Bitcoin header chain. The untrusted host sends it block headers, and the enclave links them from a checkpoint block compiled into the image, so the checkpoint is bound to the PCR0 measurement and the host cannot choose it. On mainnet the enclave checks proof of work and difficulty rules; on signet it checks chain linkage and the reorg and work rules, but not proof of work or the signet challenge signature. The chain tip must be less than 2 hours old.
@@ -67,9 +67,9 @@ Separately, a relayer service (`btc-relayer`) feeds headers to `BtcRelay`, an on
 
 ### Mint: USDT0 → USDT on Bitcoin
 
-1. The user's RGB wallet creates an RGB invoice. Utexo prepares the RGB mint for that invoice and returns its operation ID (OpId).
-2. The user locks USDT0 in the Arbitrum bridge contract with `fundsIn`, including the RGB OpId in the deposit's settlement data. USDT from other supported networks reaches Arbitrum as USDT0 through USDT0 / LayerZero first.
-3. After the deposit is covered by the configured EVM finality head, Utexo verifies the bridge events and their binding to the RGB OpId.
+1. The user's RGB wallet creates an RGB invoice. Utexo prepares the RGB mint for that invoice and returns its operation ID (OpId), a lock ID, and a signed permit for one deposit. The lock ID is a hash of the OpId and of the Bitcoin transaction that will anchor the mint.
+2. The user locks USDT0 in the Arbitrum bridge contract with `fundsIn`. The deposit carries the lock ID and the permit, and must arrive before a set Arbitrum block. USDT from other supported networks reaches Arbitrum as USDT0 through USDT0 / LayerZero first.
+3. After the deposit is covered by the configured EVM finality head, Utexo verifies the bridge events and their binding to the prepared mint.
 4. The mint signer independently verifies the deposit, its binding to the mint, and the PSBT inside its enclave, then signs. The Bitcoin transaction anchoring the mint is broadcast.
 5. Once the transaction confirms, the minted USDT appears in the user's RGB wallet.
 
@@ -78,7 +78,7 @@ Separately, a relayer service (`btc-relayer`) feeds headers to `BtcRelay`, an on
 1. The user burns RGB USDT from an RGB wallet, naming the payout destination. The destination and amount are committed in the burn and cannot be changed afterwards.
 2. The user submits the burn consignment to Utexo. The release waits until the Bitcoin transaction anchoring the burn has **6 confirmations**.
 3. Each release signer enclave validates the burn, the full RGB history, the EVM deposit behind every earlier mint, the asset's reject list (if the asset names one), and the Bitcoin inclusion proofs, then signs the release.
-4. With an M-of-N quorum of signatures, `MultisigProxy` calls the bridge. The bridge checks the burn identifier, that enough USDT0 is locked to cover the release, rate limits, and the `BtcRelay` proof, then releases USDT0 with `fundsOut` to the recipient on Arbitrum, or with `lzFundsOut` through USDT0 / LayerZero to another supported network.
+4. With an M-of-N quorum of signatures, `MultisigProxy` calls the bridge. The bridge checks the burn identifier, that enough USDT0 is locked to cover the release, rate limits, and the `BtcRelay` proof, then releases USDT0 with `fundsOut` to the recipient on Arbitrum, or passes it to the USDT0 / LayerZero adapter (`lzFundsOutCall` on `MultisigProxy`) for another supported network.
 
 A burn names its payout target in a 32-byte burn reason: a V1 burn destination, the hash of the destination chain, LayerZero endpoint and recipient. The matching record is sent along with the burn, for a release on Arbitrum or on any other supported network. See [Mint and Burn Integration](/mint/mint-burn-integration#choose-the-burn-destination).
 
@@ -93,6 +93,8 @@ A burn names its payout target in a 32-byte burn reason: a V1 burn destination, 
 | Ethereum | EVM (secp256k1) | Inbound & Outbound |
 | Tron | Tron (secp256k1) | Inbound & Outbound |
 
+The Mint moves USDT between Bitcoin and each of the other networks. It does not move USDT directly between two of them.
+
 Additional USDT0-supported networks can be enabled based on business need. See [USDT0's contract deployments](https://docs.usdt0.to/technical-documentation/deployments) for its current network coverage.
 
 ## Supported Assets
@@ -106,17 +108,19 @@ Additional USDT0-supported networks can be enabled based on business need. See [
 
 Commissions are managed on-chain through the `CommissionManager` contract. Fees can be applied on both `FundsIn` (lock) and `FundsOut` (unlock).
 
-The bridge commission is a percentage of the amount plus a base fee, set per route. Network costs are charged separately: gas on the EVM network, the USDT0 / LayerZero fees on routes through Ethereum, Polygon PoS, Plasma and Tron, and the Bitcoin fee paid by the RGB wallet. Fees change over time: [`GET /mint-burn/estimate`](/product-suite/mint-api-reference#mint-and-burn) returns the current amounts for a route and amount.
+The bridge commission is a percentage of the amount plus a flat fee, set per route. The flat part of a mint is the route's base fee for a blinded invoice, and its witness fee for a witness invoice. Network costs are charged separately: gas on the EVM network, the USDT0 / LayerZero fees on routes through Ethereum, Polygon PoS, Plasma and Tron, and the Bitcoin fee paid by the RGB wallet. Fees change over time: [`GET /mint-burn/estimate`](/product-suite/mint-api-reference#mint-and-burn) returns the current amounts for a route and amount.
 
 ## Security
 
-The Utexo Mint performs all signing inside hardware-isolated Trusted Execution Environments (TEEs) and binds every mint and every release to independently verifiable evidence on the other chain.
+The Utexo Mint signs every mint and every release inside hardware-isolated Trusted Execution Environments (TEEs), and binds each one to independently verifiable evidence on the other chain.
+
+Deposit permits are different. The bridge service signs them with a separate key, outside the enclaves. A permit only lets a prepared deposit into the bridge contract: it cannot mint USDT on Bitcoin or release USDT0.
 
 **Verifiable mints.** The mint signer signs only after the USDT0 deposit is covered by the configured EVM finality head and verified, and every RGB recipient re-validates the deposit behind each mint in the asset's history.
 
 **Quorum-authorized releases.** Every EVM release requires an M-of-N quorum of independent release signer enclaves, verified on-chain by `MultisigProxy`. No single node can release funds.
 
-**TEE-enforced key isolation.** Private keys are generated inside each enclave and never leave the TEE hardware boundary. There is no shell access, and all network access goes through host vsock proxies pinned to fixed upstreams (an Arbitrum RPC, a Bitcoin indexer, and AWS KMS for the mint signer). The mint signer's seed is stored only encrypted, through attested AWS KMS. The enclave code is reproducibly buildable and bound to a verifiable PCR0 measurement.
+**TEE-enforced key isolation.** The keys that sign mints and releases are used only inside the enclaves and never leave them in plaintext. There is no shell access, and all network access goes through host vsock proxies pinned to fixed upstreams (an Arbitrum RPC, and AWS KMS for the mint signer). The mint signer's seed is stored only encrypted, through attested AWS KMS. The enclave code is reproducibly buildable and bound to a verifiable PCR0 measurement.
 
 **In-enclave RGB validation.** Before signing a release, each release signer enclave validates the burn consignment and the full RGB asset history, confirming the burn amount and payout destination against the release parameters, and refuses a burn whose coins descend from an output on the asset's reject list. The TEE independently verifies the burn on Bitcoin before authorising any EVM release of funds.
 
@@ -129,5 +133,5 @@ The Utexo Mint performs all signing inside hardware-isolated Trusted Execution E
 ## Guide
 
 <Card title="Getting Started" icon="arrow-left-to-bracket" href="/mint/getting-started">
-  Mint USDT between Ethereum and the Bitcoin RGB layer.
+  Move USDT between supported networks and Bitcoin with the Mint console.
 </Card>

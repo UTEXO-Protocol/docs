@@ -11,7 +11,7 @@ rgb:k5Xrr3uw-jJ38RVZ-dDWbmiW-4qBqh9i-uUR4V7X-R_yHB58
 ```
 
 <Note>
-  The asset was issued on 23 December 2026 with no supply. Minting on Bitcoin mainnet is not open yet. Until then, the Mint runs in the [staging environment](/mint/getting-started), which uses a different asset on [Bitcoin signet](/usdt-on-bitcoin/signet).
+  The asset was issued on 23 December 2026 with no supply. Minting on Bitcoin mainnet is not open yet. Until then, the Mint runs in the [Sandbox environment](/mint/getting-started), which uses a different asset on [Bitcoin signet](/usdt-on-bitcoin/signet).
 </Note>
 
 ## Asset details
@@ -21,7 +21,7 @@ rgb:k5Xrr3uw-jJ38RVZ-dDWbmiW-4qBqh9i-uUR4V7X-R_yHB58
 | Ticker and name | `USDTBitcoin` |
 | Decimals | 6, so `1000000` is 1 USDT |
 | Network | Bitcoin mainnet |
-| Mint API network ID | `827166`, also used in staging on signet. Check the asset ID the API returns to tell them apart |
+| Mint API network ID | `827166`, also used in Sandbox on signet. Check the asset ID the API returns to tell them apart |
 | RGB schema | BFA (`BridgedFungibleAsset`) |
 | Backing | USDT0 locked in the bridge on Arbitrum One |
 
@@ -42,6 +42,8 @@ A wallet on [rgb-lib](https://github.com/RGB-Tools/rgb-lib) 0.3.0-beta.9 needs o
   </Step>
   <Step title="Allow BFA in the wallet">
     In `WalletData`, add `AssetSchema::Bfa` to `supported_schemas` and set `allow_reckless_schemas` to `true`. rgb-lib requires that setting for BFA on mainnet.
+
+    The setting covers the whole wallet and stays on when you reopen it. It removes the mainnet check for every schema in `supported_schemas`, so list only the schemas you need.
   </Step>
   <Step title="Import the contract">
     ```rust
@@ -67,7 +69,7 @@ If you use a [Utexo SDK](/product-suite/sdk), see [RGB wallet requirements](/min
     Mint USDT on Bitcoin from USDT or USDT0, and burn it to release them, from your backend.
   </Card>
   <Card title="Send and receive" icon="code" href="/getting-started/quickstart/overview">
-    Create invoices and transfer USDT on Bitcoin with the Utexo SDK.
+    Create invoices and transfer USDT with the Utexo SDK. The quickstarts use the Signet asset; for this one, follow [BFA assets](/product-suite/sdk#bfa-assets).
   </Card>
 </CardGroup>
 
