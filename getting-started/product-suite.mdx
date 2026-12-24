@@ -18,11 +18,11 @@ By grouping these components under a common execution model, Utexo reduces the n
   </Card>
 
   <Card title="Mint" icon="arrow-alt-to-bottom" href="/product-suite/mint">
-    Cross-chain USDT transfers from EVM  and Non-EVM networks to native Bitcoin RGB USDT.
+    Cross-chain USDT transfers between EVM and non-EVM networks and USDT on Bitcoin.
   </Card>
 
   <Card title="Swap" icon="arrows-rotate" href="/product-suite/swap">
-    Non-custodial, intent-based cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana.
+    Intent-based cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana.
   </Card>
 </CardGroup>
 
@@ -61,13 +61,13 @@ Capabilities include:
 
 The Utexo Mint acts as the liquidity gateway for native USDT on Bitcoin. It enables cross-chain stablecoin transfers from external EVM-based and Non-EVM networks  to the RGB protocol on Bitcoin.
 
-USDT minted to Bitcoin is represented as native RGB USDT — the same asset used across all Utexo payment flows. No wrapped or synthetic representations are introduced.
+USDT minted to Bitcoin is an RGB asset that moves and settles on Bitcoin. It is backed by USDT0 locked in the bridge contract on Arbitrum, and burning it releases that USDT0. See [USDT on Bitcoin](/usdt-on-bitcoin/overview).
 
 Key properties:
 
 - **Verifiable cross-chain transfers** - USDT0 is locked in the Arbitrum bridge contract, each mint is backed by a verified deposit, and each release needs an M-of-N quorum of enclave signers
 - **EVM and Non-EVM support** — compatible with the networks where most USDT supply exists today
-- **Native RGB output** — minted assets are immediately usable in Utexo payment and swap flows
+- **Native RGB output** — once a mint settles, any wallet that supports the BFA schema can hold and send the asset. For a swap, check that the route is open by requesting a quote
 
 <Info>
   See the [Mint documentation](/product-suite/mint) for supported networks and the [Mint getting started guide](/mint/getting-started) for integration steps.
@@ -79,10 +79,10 @@ Utexo Swap is an intent-based liquidity layer for cross-chain swaps across Bitco
 
 Key properties:
 
-- **Competitive pricing** — resolvers compete through request-for-quote (RFQ) to price and fulfill each swap
-- **Non-custodial** — each swap settles through a dedicated escrow on the source chain; it completes in full or refunds
+- **Request-for-quote pricing** — eligible resolvers quote each swap, and the API returns the best quote
+- **Escrowed settlement** — most swaps lock the source funds in an escrow until the destination payment is verified, with a refund path. Check `deposit_type` in the quote; see the [security model](/product-suite/swap/security-model)
 - **One integration** — quotes, intents, chain-specific approvals, and status tracking through one API
-- **USDT on Bitcoin**. See [Fund an RGB intent](/product-suite/swap/api/intents/approvals/rgb) for affiliate funding and [RGB USDT settlement](/product-suite/swap/resolver-integration/rgb-settlement) for resolver settlement.
+- **USDT on Bitcoin** — not generally available as a swap route yet. See [Fund an RGB intent](/product-suite/swap/api/intents/approvals/rgb) for affiliate funding and [RGB USDT settlement](/product-suite/swap/resolver-integration/rgb-settlement) for resolver settlement.
 
 <Info>
   See the [Swap documentation](/product-suite/swap) for the API reference and integration guides.

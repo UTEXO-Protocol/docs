@@ -4,7 +4,7 @@ sidebarTitle: "Overview"
 description: "Choose the API reference for the Utexo service you are integrating."
 ---
 
-Utexo does not expose one global API contract. The Mint service, RGB Node, RGB Lightning Node and Utexo Cloud have separate endpoints, authentication models and release lifecycles.
+Utexo does not expose one global API contract. The Mint, Swap, RGB Lightning Node, RGB Node and Utexo Cloud have separate endpoints, authentication models and release lifecycles.
 
 <Info>
   Each product has its own API contract. Use the reference for the specific service you are integrating.
@@ -12,10 +12,14 @@ Utexo does not expose one global API contract. The Mint service, RGB Node, RGB L
 
 <CardGroup cols={2}>
   <Card title="Mint API" icon="arrows-rotate" href="/product-suite/mint-api-reference">
-    Transfer status, bridge-in signatures, verification, and transaction submission.
+    Estimates, mint preparation and status, release capacity, burn submission, and account history.
   </Card>
 
-  <Card title="RGB Node API" icon="server" href="/cloud/rgb-node/api-reference">
+  <Card title="Swap API" icon="shuffle" href="/product-suite/swap/api/quotes">
+    Quotes, intents, approvals, deposits, status, and history for affiliates. Resolvers have a [separate API](/product-suite/swap/resolver-integration/protocol-api).
+  </Card>
+
+  <Card title="RGB Node API" icon="server" href="https://github.com/UTEXO-Protocol/rgb-node-api">
     Wallet-scoped RGB asset issuance, receive, send, and balance operations.
   </Card>
 
@@ -33,8 +37,10 @@ Utexo does not expose one global API contract. The Mint service, RGB Node, RGB L
 | Product | Published reference | Specification or implementation |
 | --- | --- | --- |
 | RGB Lightning Node | [RGB Lightning Node API](/rgb-lightning-node/rgb-lightning-node-api) | [OpenAPI specification](https://github.com/UTEXO-Protocol/rgb-lightning-node/blob/dev/openapi.yaml) |
-| Mint | [Mint API Reference](/product-suite/mint-api-reference) | Not currently published |
-| RGB Node | [RGB Node API Reference](/cloud/rgb-node/api-reference) | [Reference implementation](https://github.com/UTEXO-Protocol/rgb-node-api) |
+| Mint | [Mint API Reference](/product-suite/mint-api-reference) | [Interactive reference](https://gateway.mint.utexo.com/api/v0/docs/) and [OpenAPI specification](https://gateway.mint.utexo.com/api/v0/docs/v1/openapi.yml) |
+| Swap, affiliates | [Swap API Reference](/product-suite/swap/api/quotes) | [Interactive reference](https://stage.affiliate-docs.swap.utexo.com/affiliate/docs/) (staging) |
+| Swap, resolvers | [Protocol API](/product-suite/swap/resolver-integration/protocol-api) | [Interactive reference](https://stage.swagger.swap.utexo.com/docs/) (staging) |
+| RGB Node | See the repository | [Reference implementation](https://github.com/UTEXO-Protocol/rgb-node-api) |
 | Utexo Cloud | [Cloud API Reference](/access-token-authorization/cloud-api) | Not currently published |
 
 Where a public specification or reference implementation is not available, use the published API reference as the supported integration guide.
