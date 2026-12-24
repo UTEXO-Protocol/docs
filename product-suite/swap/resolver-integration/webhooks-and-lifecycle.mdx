@@ -36,7 +36,7 @@ The signed bytes are the UTF-8 timestamp header followed by the raw request body
 
 Verification uses the raw body before JSON parsing. JSON re-serialization can change the signed bytes. A resolver rejects invalid signatures and applies its own timestamp freshness and replay policy.
 
-Retries can repeat an event. Lifecycle handling is idempotent by event type and intent identifier. `IntentAssigned` uses `data.intent.id`; most other events use `data.intent_id`.
+Retries can repeat an event. Lifecycle handling is idempotent by event type and intent identifier, never by the intent identifier alone. `IntentAssigned` uses `data.intent.id`; most other events use `data.intent_id`. `FailedTransactionUpdate` has a list, `data.intent_ids`: process each intent in it, and use `tx_hash` to tell two failures apart.
 
 ## IntentAssigned
 
@@ -62,29 +62,31 @@ A declined assignment can include details:
 }
 ```
 
+Return valid JSON with one of these two answers. An answer that cannot be parsed, or that arrives too late, is dropped and not requested again. Use [`GET /v1/intents/status/pending`](/product-suite/swap/resolver-integration/protocol-api#intents-and-swaps) to find assignments that still wait for an answer.
+
 Other lifecycle webhooks require a successful HTTP response and do not require a JSON body.
 
 ## DepositConfirmed
 
-The `data` object contains `intent_id`, `deposit_tx`, `fulfillment_deadline`, `fulfillment_signature`, `cosign_transaction`, `fulfillment_request`, `flow_kind`, and `rgb_lock_consignment` (only for RGB asset deposits).
+The `data` object contains `intent_id`, `deposit_tx`, `fulfillment_deadline`, `fulfillment_signature`, `cosign_transaction`, `fulfillment_request`, `flow_kind`, `rgb_lock_consignment` (set only for RGB asset deposits), and `deposit_vout`. The last two can be `null`.
 
-`fulfillment_deadline` is a Unix timestamp in seconds. `flow_kind` is `Permit` or `UserBroadcast`.
+`fulfillment_deadline` is a Unix timestamp in seconds. `flow_kind` is `Permit`, `UserBroadcast` or `UserTransfer`. For a Bitcoin user transfer, `deposit_vout` is the index of the HTLC output in `deposit_tx`: use it instead of assuming a fixed output.
 
-`fulfillment_request` contains `intent_id`, `user_destination_address`, `to_token`, `min_amount`, `max_amount`, and `deadline`. Amounts are decimal integer strings. Its deadline is in seconds.
+`fulfillment_request` contains `intent_id`, `user_destination_address`, `to_token`, `min_amount`, `max_amount`, and `deadline`. Amounts are decimal integer strings. Its deadline is in seconds. If it differs from `fulfillment_deadline`, fulfill before the **earlier** of the two.
 
 This event authorizes destination-chain fulfillment after the source deposit is confirmed. Fulfillment reporting uses `POST /v1/intents/{id}/fulfill`.
 
-For user-broadcast intents the event `type` is `UserDepositConfirmed` instead of `DepositConfirmed`, but the `data` has the same structure.
+For user-broadcast and user-transfer intents the event `type` is `UserDepositConfirmed` instead of `DepositConfirmed`, but the `data` has the same structure.
 
-If the deposit is made with and RGB asset, the `rgb_lock_consignment` field is present and is a string containing the base64 consignment of the verified lock transfer. This way the resolver whose RGB wallet did not issue the lock invoice contained in the htlc can import the lock allocation before claiming the funds during withdrawal.
+If the deposit is made with an RGB asset, `rgb_lock_consignment` is a string containing the base64 consignment of the verified lock transfer. This way the resolver whose RGB wallet did not issue the lock invoice contained in the htlc can import the lock allocation before claiming the funds during withdrawal.
 
 ## FulfillmentConfirmed
 
-The `data` object contains `intent_id` and `fulfill_tx`. It records confirmation of the destination transaction.
+The `data` object contains `intent_id` and `fulfill_tx`. It is sent only when `deposit_type` is `direct`, and it ends the swap. An escrowed swap gets `WithdrawReady` instead.
 
 ## WithdrawReady
 
-The `data` object contains `intent_id` and `merkle_root`:
+Sent only when `deposit_type` is `escrowed`, after the destination transaction is confirmed. The `data` object contains `intent_id` and `merkle_root`:
 
 ```json
 {
@@ -104,7 +106,7 @@ Withdrawal reporting uses `POST /v1/intents/batch/withdraw`.
 
 The `data` object contains `intent_id`, `flow_kind`, and `swap_tx`. This event marks completion of an optimized single-chain swap.
 
-For user-broadcast intents the event `type` is `UserSwapConfirmed` instead of `SwapConfirmed`, but the `data` has the same structure.
+For user-broadcast and user-transfer intents the event `type` is `UserSwapConfirmed` instead of `SwapConfirmed`, but the `data` has the same structure.
 
 ## RefundInProgress
 
@@ -124,6 +126,4 @@ The `data` object contains `intent_id` and `error`. It reports rejected transact
 
 ## Delivery
 
-Failed deliveries are stored for retry. The signed timestamp reflects each delivery attempt.
-
-`TransactionUpdate` and `DepositInfo` are WebSocket messages and are not sent as webhooks.
+Failed deliveries are stored for retry until the event expires. The signed timestamp reflects each delivery attempt. Do not rely on webhooks alone: reconcile open intents with the [Protocol API](/product-suite/swap/resolver-integration/protocol-api).

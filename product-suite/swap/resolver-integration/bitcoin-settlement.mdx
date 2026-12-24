@@ -24,7 +24,7 @@ The deposit locks funds to a Taproot output with three script leaves.
 
 ### Intent tagging
 
-Every deposit contains an `OP_RETURN` output that tags the intent:
+Every deposit made from a prepared PSBT contains an `OP_RETURN` output that tags the intent:
 
 ```text
 OP_RETURN <protocolPrefix> <flag> <intentID>
@@ -49,6 +49,8 @@ P2SH inputs (including nested SegWit) and legacy P2PKH inputs are unsupported.
 Wallets can reject a PSBT when an input carries fields for a different script type. Before the user signs, Utexo removes Taproot fields from non-P2TR inputs and `WITNESS_SCRIPT` from P2TR inputs.
 
 ### Outputs
+
+This table applies to deposits made from a prepared PSBT. In the user-transfer flow, the user's wallet pays the HTLC address with an ordinary transaction: it has no intent tag, and the HTLC can be at any index. Use `deposit_tx` and `deposit_vout` from `UserDepositConfirmed` to find it.
 
 | Index | Output |
 | --- | --- |

@@ -13,6 +13,8 @@ A protocol administrator registers each resolver in the `ProtocolState` PDA with
 - Executor/admin authority `Pubkey`
 - Authorized deposit and withdraw addresses
 
+This registration does not cover fulfillment. The account that calls `fulfill` must be registered as a caller (`add_caller`), and the backend signer must be registered too (`add_backend_signer`). Confirm with Utexo that both are active before your first swap.
+
 ## Accounts
 
 ### Unified vault PDA
@@ -21,12 +23,19 @@ A protocol administrator registers each resolver in the `ProtocolState` PDA with
 seeds = ["vault", token_mint]
 ```
 
-Pools escrowed tokens of the same mint in one vault. Deposits increase its balance; withdrawals, refunds, and fulfillments decrease it.
+Pools escrowed SPL tokens of the same mint in one vault. Deposits increase its balance; withdrawals and refunds decrease it. A fulfillment does not use the vault: it pays the user from the resolver's own token account.
+
+Native SOL uses one shared vault:
+
+```text
+seeds = ["native_vault"]
+```
 
 ### `EscrowCheck` PDA
 
 ```text
-seeds = ["escrow", order_hash]
+seeds = ["escrow", order_hash]          // SPL tokens
+seeds = ["native_escrow", order_hash]   // native SOL
 ```
 
 Stores order, intent, resolver, deposit authority, user, mint, amount, secret hash, nonce, and deadline.
@@ -45,6 +54,7 @@ Provides replay protection for fulfillment. The PDA is closable after a seven-da
 
 - **Signers:** user \+ `resolver_deposit_address`.
 - Uses the accounts and parameters supplied in the co-signed deposit transaction.
+- In the [user-transfer flow](/product-suite/swap/resolver-integration/overview#user-transfer-flow), the user sends tokens to the vault first. The escrow is then created with `create_escrow_from_deposit`, or `create_escrow_from_deposit_native` for native SOL. The resolver deposit authority and `backend_signer` sign it, not the user.
 
 ### Fulfill
 
@@ -53,8 +63,8 @@ Provides replay protection for fulfillment. The PDA is closable after a seven-da
 
 ### Withdraw
 
-- **Signer:** `resolver_withdraw_address`.
-- Requires the full order and revealed secret. Closes the `EscrowCheck` PDA on success.
+- **Signer:** `resolver_withdraw_authority`, an address registered with withdraw rights.
+- `withdraw` takes one argument, the revealed 32-byte secret. The program reads the order from the `EscrowCheck` PDA, so do not encode the order as an argument. Use `withdraw_native` for native SOL. The PDA is closed on success.
 
 ## Horizontal packing with DEX
 
