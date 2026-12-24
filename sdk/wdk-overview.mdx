@@ -4,13 +4,13 @@ description: 'Use @utexo/wdk-wallet-rgb for on-chain RGB integrations with WDK. 
 sidebarTitle: 'Overview'
 ---
 
-The Wallet Development Kit (WDK) exposes RGB capabilities through wallet manager and account interfaces. **Use `@utexo/wdk-wallet-rgb` for Node.js on-chain integrations.** Browser and React Native applications use the [RGB SDK facade](/sdk/rgb-sdk) over `RgbLibWeb` or `RgbLibRn`. Both engines support on-chain operations only; a WDK account is a separate API, not a facade engine.
+The Wallet Development Kit (WDK) exposes RGB capabilities through wallet manager and account interfaces. **Use `@utexo/wdk-wallet-rgb` for on-chain integrations on Node.js and Bare.** Browser and React Native applications use the [RGB SDK facade](/sdk/rgb-sdk) over `RgbLibWeb` or `RgbLibRn`. Both engines support on-chain operations only; a WDK account is a separate API, not a facade engine.
 
 ## WDK Packages
 
 | Package | Purpose | Status |
 | --- | --- | --- |
-| `@utexo/wdk-wallet-rgb` | On-chain RGB wallets, BFA transfers, burns, and operation recovery | On-chain only |
+| `@utexo/wdk-wallet-rgb` | On-chain RGB wallets, BFA transfers, burns, and encrypted backups | On-chain only |
 | `@utexo/wdk-rgb-lightning` | Experimental Lightning channels and payments | WIP, testing-only; not recommended for production |
 
 See the [reference](/sdk/wdk-wallet-rgb) for installation, configuration, and BFA compatibility requirements, or browse the [source repository](https://github.com/UTEXO-Protocol/wdk-wallet-rgb/tree/main).
@@ -19,11 +19,13 @@ See the [reference](/sdk/wdk-wallet-rgb) for installation, configuration, and BF
 
 Use `@utexo/wdk-wallet-rgb` when:
 
-- You are building a Node.js application with on-chain RGB operations
+- You are building an on-chain application on Node.js or Bare
 - Your application uses WDK manager and account abstractions
-- You need BFA inventory, on-chain transfers, burns, or operation recovery through a wallet account
+- You need BFA inventory, on-chain transfers, burns, or file and VSS backups through a wallet account
 
-Construct `WalletManagerRgb` with the mnemonic, native worker details, fee cap, and transaction approval callback, then call `getAccount()`. With offline startup, call `connect()` before network operations. Ordinary signet RGB uses the public profile; BFA bridge integration uses staging or Dev. Each wallet needs its own persistent `dataDir` for RGB state and operation journals. Await `shutdown()` before closing or reopening it. Check the [profile and endpoint requirements](/sdk/wdk-wallet-rgb#configuration) for the selected build.
+Install the [runtime bindings](/sdk/wdk-wallet-rgb#installation) for Node.js (`rgb-lib`) or Bare (`rgb-lib-bare`). Construct `WalletManagerRgb` with the mnemonic or seed, `network`, and a persistent `dataDir`. On `signet`, WDK uses Utexo's indexer and RGB proxy by default. Configure `evmChains` to check BFA mint history. See [WDK configuration](/sdk/wdk-wallet-rgb#configuration).
+
+Open a new account with `await manager.getAccount()`. For recovery, [restore a file or VSS backup](/sdk/wdk-wallet-rgb#backup-and-restore) before opening the account. Create invoices with `receiveAsset()`, send with `transfer()`, and refresh both accounts until settlement. Await `manager.dispose()` to close the wallet.
 
 ## Lightning Status
 

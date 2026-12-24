@@ -496,11 +496,11 @@ Test your implementation against the published vectors before you burn. For exam
 
     <Tabs>
       <Tab title="rgb-lib">
-        With [`rgb-lib`](https://github.com/RGB-Tools/rgb-lib), call `Wallet::burn` and then read the consignment that the burn wrote. BFA burns need an `rgb-lib` version with BFA support: the `next` branch, until it is included in a release. The wallet must be online with an EVM RPC endpoint for Arbitrum One (`evm_rpc_urls` in `OnlineOptions`, chain ID `42161`). The same call is available in the `rgb-lib` language bindings.
+        With [`rgb-lib`](https://github.com/RGB-Tools/rgb-lib), call `Wallet::burn` and then read the consignment that the burn wrote. Use a release that supports the deployed BFA schema. The IFA and BFA schema IDs changed in `rgb-lib` `0.3.0-beta.9`. Configure Arbitrum One (chain ID `42161`) in `OnlineOptions.evm_chains` with a trusted `rpc_url` and the mint lock window for your deployment.
 
         ```rust
         use base64::Engine;
-        use rgb_lib::wallet::{AssetFilter, RgbWalletOpsOffline};
+        use rgb_lib::wallet::{AssetFilter, RgbWalletOpsOffline, TransferScope};
 
         // wallet: an rgb-lib Wallet that supports the BFA schema
         // online: the result of wallet.go_online(...)
@@ -515,7 +515,10 @@ Test your implementation against the published vectors before you burn. For exam
         )?;
         // Persist res.txid before you continue.
 
-        let transfers = wallet.list_transfers(AssetFilter::Id(asset_id.clone()), Some(res.txid.clone()))?;
+        let transfers = wallet.list_transfers(
+            AssetFilter::Id(asset_id.clone()),
+            TransferScope::Txid(res.txid.clone()),
+        )?;
         let path = transfers
             .iter()
             .find_map(|t| t.consignment_path.clone())
@@ -527,16 +530,13 @@ Test your implementation against the published vectors before you burn. For exam
       <Tab title="WebRGB wallet">
         A browser app can ask a connected RGB wallet to burn through [WebRGB](https://github.com/UTEXO-Protocol/webrgb), directly or over WalletConnect with [`@utexo/webrgb-walletconnect`](https://github.com/UTEXO-Protocol/webrgb-walletconnect). The wallet asks the user to approve the burn, burns, and returns the transaction ID; `getConsignment` then returns the burn consignment as base64.
 
-        Check that the wallet advertises `burnAsset` and `getConsignment`. With the current WebRGB API, send one native `burnDestination`; the wallet validates its chain and endpoint against its configured payout routes. Routes are no longer advertised in `getInfo()`. A provider over `RgbLibWeb` cannot export consignments and therefore does not offer this burn flow.
+        Check that the wallet advertises `burnAsset` and `getConsignment`. With the current WebRGB API, send one native `burnDestination`; the wallet validates its chain and endpoint against its configured payout routes. Routes are no longer advertised in `getInfo()`. Both current [RGB SDK engines](/sdk/rgb-sdk#webrgb-integration) can export consignments. The wallet must also enable the payout route.
 
         ```ts
         import { supports } from "@utexo/webrgb";
 
         const info = await provider.getInfo();
-        if (
-          !supports(info, "burnAsset") || !supports(info, "getConsignment") ||
-          !provider.burnAsset || !provider.getConsignment
-        ) {
+        if (!supports(info, "burnAsset") || !supports(info, "getConsignment")) {
           throw new Error("This wallet cannot burn for the Mint");
         }
 

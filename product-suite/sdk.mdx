@@ -32,8 +32,8 @@ const wallet = new UTEXOWallet({
     {
       network: 'signet',
       storageDirPath,
-      indexerUrl: 'ssl://stage.electrs-signet.mint.utexo.com:60602',
-      proxyEndpoint: 'rpcs://staging.rgb-proxy.utexo.com/json-rpc',
+      indexerUrl: 'https://sandbox.esplora-01.mint.utexo.com',
+      proxyEndpoint: 'rpcs://sandbox.rgb-proxy.utexo.com/json-rpc',
       evmRpcUrls: { '42161': 'https://arb1.arbitrum.io/rpc' },
     },
     mnemonic,
@@ -67,15 +67,19 @@ Construction checks the engine contract. `init()` opens local state, and the fir
 
 `onchainReceive()` creates a witness invoice by default. The sender funds the new receiver output with `witnessData.amountSat`. A blinded invoice uses `witness: false` or `blindReceive()` and needs a prepared RGB UTXO on the receiver.
 
-Both facade engines send with `onchainSend()` and refresh settlement with `refresh()`. WDK uses `sendRgbInvoice()`, a persisted `operationId`, exact string or `bigint` amounts, and `witnessAmountSats` for witness invoices.
+Both facade engines support `onchainSend()` and `onchainSendBatch()`. WDK creates blinded invoices by default with `receiveAsset()` and pays them with `transfer({ token, recipient, amount })`. Set `witness: true` for a WDK witness invoice and `witnessAmountSat` to specify its output value. All three integrations use `refresh()` to advance transfers.
 
 ### BFA Assets
 
-React Native and Web return BFA assets in `listAssets().bfa`; WDK returns a flat array with `schema: 'Bfa'`. Select the authoritative asset ID rather than only its ticker. Supply EVM validation RPCs for BFA mint locks.
+Read the `bfa` group from `await wallet.listAssets()`. Match the expected asset ID because tickers can be missing or shared. Use `evmRpcUrls` on React Native and Web and `evmChains` on WDK to validate the bridge history. Use a trusted RPC that can read contract state at the latest finalized block.
 
-React Native supports burn proof export. Web supports local burns but currently has no consignment export. The WebRGB provider consequently does not advertise `burnAsset` or `getConsignment` over `RgbLibWeb`.
+Download the USDT on Bitcoin contract for [Signet](/usdt-on-bitcoin/signet#add-it-to-your-wallet) or [mainnet](/usdt-on-bitcoin/overview#add-it-to-your-wallet). Import the verified contract with `wallet.engine.importContract(bytes)` on React Native or Web, or `account.importContract({ contractPath })` on WDK.
 
-Both engines expose `getReceivedMint()` to read a checked mint's EVM lock terms. React Native also returns its checked asset ID. See [received mint verification](/sdk/rgb-sdk#check-a-received-bfa-mint) before integrating the payment step.
+Mainnet wallets exclude IFA and BFA by default. To enable BFA on mainnet, set `allowRecklessSchemas: true`. Signet supports BFA by default. On either network, include `'Bfa'` if you restrict WDK's `supportedSchemas`. Review [schema compatibility](/sdk/rgb-sdk#migration) before an upgrade.
+
+All three integrations export a Base64 burn proof with `getConsignment(assetId, txid)`. A WebRGB provider also needs a configured payout route to offer `burnAsset`.
+
+Both facade engines return a checked mint's asset ID and EVM lock terms through `getReceivedMint()`. The WDK method returns an array of mints. See [received mint verification](/sdk/rgb-sdk#check-a-received-bfa-mint) before integrating the payment step.
 
 ### Backup and Restore
 
@@ -83,17 +87,17 @@ A mnemonic restores keys and Bitcoin, but RGB also requires wallet state. Backup
 
 | Engine | Backup | Restore |
 | --- | --- | --- |
-| React Native | `exportBackupToFile()` or `exportBackup()` | `restoreBackupFromFile()` before opening a wallet in a new directory |
-| Web | `exportBackup()` or `backupToVss()` | `restoreBackup()` or `restoreFromVss()` after `init()` and before connecting |
-| WDK | Application-managed complete wallet directory and operation journals | Reopen the matching state and recover recorded operations |
+| [React Native](/sdk/react-native-sdk#backup-and-restore) | `exportBackupToFile()`, `exportBackup()` or `backupToVss()` | `restoreBackupFromFile()` before opening, or `restoreFromVss()` after `init()` and before connecting |
+| [Web](/sdk/web-sdk#backup-and-restore) | `exportBackup()` or `backupToVss()` | Static `RgbLibWeb.restoreBackup()` before opening, or `restoreFromVss()` after `init()` and before connecting |
+| [WDK](/sdk/wdk-wallet-rgb#backup-and-restore) | `createBackup()` or `vssBackup()` | `restoreAccountFromBackup()` or `restoreAccountFromVss()` before `getAccount()` |
 
-The earlier RLN backups and wallet directories are not migrated by changing the constructor.
+Web queues VSS backups automatically. React Native and WDK upload on request. The default VSS service is for development, so keep an independent backup.
 
 ## Networks
 
-Configure the indexer and RGB proxy for the same deployment on both parties. Public signet examples use the staging RGB proxy. React Native uses the Utexo Electrum indexer; Web uses HTTP Esplora. The `utexo` profile on Web and React Native targets hosted Dev infrastructure, separate from public signet.
+Use matching deployment settings on both wallets. On `signet`, the SDKs use Utexo's Esplora and RGB proxy by default. The `utexo` setting selects the Dev services. For `signet_custom`, configure your own indexer and proxy.
 
-WDK has its own configuration and profile rules. See [React Native connection settings](/sdk/react-native-sdk#connection-settings), [Web endpoints](/sdk/web-sdk#default-endpoints), and [WDK configuration](/sdk/wdk-wallet-rgb#configuration).
+For network defaults and overrides, see [React Native connection settings](/sdk/react-native-sdk#connection-settings), [Web endpoints](/sdk/web-sdk#default-endpoints), and [WDK configuration](/sdk/wdk-wallet-rgb#configuration).
 
 ## WebRGB for dApps
 

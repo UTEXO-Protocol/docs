@@ -14,7 +14,7 @@ Use `UTEXOWallet` from **`@utexo/rgb-sdk`** with **`RgbLibRn` from `@utexo/rgb-s
 - Signet BTC for transaction fees
 - A separately initialized sender holding the expected BFA asset
 
-This guide uses public Bitcoin signet and the Utexo staging proxy. Use separate test wallet profiles for the sender and receiver.
+This guide uses public Bitcoin Signet and the default Utexo endpoints. Use separate test wallet profiles for the sender and receiver. Check [IFA and BFA compatibility](/sdk/rgb-sdk#migration) before upgrading an existing wallet.
 
 ## Step 1: Install the SDK
 
@@ -60,8 +60,8 @@ const wallet = new UTEXOWallet({
     {
       network: 'signet',
       storageDirPath,
-      indexerUrl: 'ssl://stage.electrs-signet.mint.utexo.com:60602',
-      proxyEndpoint: 'rpcs://staging.rgb-proxy.utexo.com/json-rpc',
+      indexerUrl: 'https://sandbox.esplora-01.mint.utexo.com',
+      proxyEndpoint: 'rpcs://sandbox.rgb-proxy.utexo.com/json-rpc',
       evmRpcUrls: { '42161': 'https://arb1.arbitrum.io/rpc' },
     },
     keys.mnemonic,
@@ -93,7 +93,7 @@ Wait for the output transaction to confirm. This guide uses a blinded receive, w
 
 ## Step 5: Resolve the BFA Asset
 
-`senderWallet` is a separate connected wallet with the same network settings, its own mnemonic and directory, and a spendable BFA balance. Obtain `expectedAssetId` from the authoritative deployment metadata.
+`senderWallet` is a separate connected wallet with the same network settings, its own mnemonic and directory, and a spendable BFA balance. For USDT on Bitcoin, set `expectedAssetId` to the [Signet asset ID](/usdt-on-bitcoin/signet).
 
 ```javascript
 const { bfa } = await senderWallet.listAssets();
@@ -101,8 +101,7 @@ const asset = bfa.find((item) => item.assetId === expectedAssetId);
 if (!asset) throw new Error('The sender does not hold the expected BFA asset');
 
 const assetId = asset.assetId;
-const amount = 10 ** asset.precision;
-if (!Number.isSafeInteger(amount)) throw new Error('Amount exceeds the safe integer range');
+const amount = 10n ** BigInt(asset.precision);
 ```
 
 Amounts are integer base units; this sends one displayed unit. A ticker alone does not identify an asset.
@@ -140,11 +139,15 @@ For a witness invoice, also supply `witnessData: { amountSat: 1000 }` to fund th
 ```javascript
 await senderWallet.refresh();
 await wallet.refresh();
-console.log('Transfers:', await wallet.listTransfers(assetId));
-console.log('Receiver balance:', await wallet.getAssetBalance(assetId));
+const transfers = await wallet.listTransfers();
+const incoming = transfers.find((t) => t.invoiceString === receive.invoice);
+console.log('Receive status:', incoming?.status);
+if (incoming?.status === 'Settled') {
+  console.log('Receiver balance:', await wallet.getAssetBalance(assetId));
+}
 ```
 
-Repeat refreshes on both wallets while consignments arrive and Bitcoin confirmations accumulate. Inspect transfer status until settlement. `refresh()` exposes detailed outcomes; `refreshWallet()` performs the refresh without returning them.
+Refresh both wallets until the receive is `Settled` or `Failed`. Look up the invoice without an asset filter while the receiver is still learning the asset. `refresh()` exposes detailed outcomes; `refreshWallet()` performs the refresh without returning them.
 
 ## Step 9: Back Up and Close
 
@@ -158,6 +161,8 @@ await wallet.destroy();
 
 The application supplies an absolute backup path outside wallet storage and a securely handled password. A mnemonic alone does not recover RGB state. Restore with `restoreBackupFromFile()` before opening a new wallet instance; see [Backup and Restore](/sdk/react-native-sdk#backup-and-restore).
 
+React Native also supports VSS. Call `backupToVss()` explicitly after wallet changes and restore with `restoreFromVss()` after `init()`, before connecting.
+
 Close and back up the sender as well. For a temporary pause, `shutdown()` closes the session and `init()` reopens the same instance; `destroy()` permanently closes it.
 
 ## Troubleshooting
@@ -169,7 +174,7 @@ Close and back up the sender as well. For a temporary pause, `shutdown()` closes
 | Key generation fails | Load random-values and Buffer polyfills before SDK imports |
 | Engine contract mismatch | Install compatible facade, engine, and core packages |
 | BFA transfer stays pending | Check `evmRpcUrls`, asset ID, proxy compatibility, and refresh results |
-| Network operation fails | Check the explicit signet indexer and staging proxy |
+| Network operation fails | Check the Signet indexer and proxy |
 | A method is absent on the facade | Use the shared method or supported extension; inspect the [facade reference](/sdk/rgb-sdk#engine-extensions) |
 
 ## Lightning Status

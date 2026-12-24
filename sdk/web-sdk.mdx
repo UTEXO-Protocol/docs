@@ -43,8 +43,8 @@ const wallet = new UTEXOWallet({
     network: 'signet',
     mnemonic,
     dataDir: 'my-signet-wallet',
-    indexerUrl: 'https://mempool.space/signet/api',
-    proxyEndpoint: 'rpcs://staging.rgb-proxy.utexo.com/json-rpc',
+    indexerUrl: 'https://sandbox.esplora-01.mint.utexo.com',
+    proxyEndpoint: 'rpcs://sandbox.rgb-proxy.utexo.com/json-rpc',
     evmRpcUrls: { '42161': 'https://arb1.arbitrum.io/rpc' },
   }),
 });
@@ -61,15 +61,17 @@ The engine can also run directly as `await RgbLibWeb.create(config)`. That helpe
 
 | Field | Description |
 | --- | --- |
-| `network` | `mainnet`, `testnet`, `testnet4`, `signet`, `utexo`, or `regtest` |
+| `network` | `mainnet`, `testnet`, `testnet4`, `signet`, `signet_custom`, `utexo`, or `regtest` |
 | `mnemonic` / `keys` | Exactly one: a mnemonic or a key provider, including watch-only public keys |
 | `dataDir` | IndexedDB key prefix; default `':memory:'` is still persisted, not an in-memory-only wallet |
-| `reuseAddresses` | Reuse a pinned receive address |
+| `witnessVersion` | `taproot` by default, or `segwit-v0` |
+| `reuseAddresses`, `reuseColoredAddresses` | Reuse vanilla or colored addresses. Both default to `false` for new wallets and are fixed at creation. |
+| `allowRecklessSchemas` | Mainnet excludes IFA and BFA unless explicitly enabled. Defaults to `false`. |
 | `maxAllocationsPerUtxo` | Maximum allocations per UTXO; default `5` |
 | `indexerUrl` / `indexer` | Esplora URL or `{ type: 'esplora', url }`; use one form |
 | `proxyEndpoint` | Protocol 1.0 RGB proxy URI |
 | `evmRpcUrls` | EVM validation RPC URLs keyed by decimal chain ID for BFA mint locks |
-| `evmMintLockBlocks` | Accepted `{ min, max }` lock window per EVM chain; default `{ min: 1200, max: 28800 }` |
+| `evmMintLockBlocks` | Mint lock window in blocks per EVM chain. Defaults to `{ min: 1200, max: 28800 }`. |
 | `proxyAuthKeys` | Proxy endpoint to 32-byte hex authentication key |
 | `wasmUrl` / `runtime` | Custom WASM asset URL or an initialized runtime; use at most one |
 | `vssUrl` | VSS server; `null` disables VSS |
@@ -82,20 +84,19 @@ The engine can also run directly as `await RgbLibWeb.create(config)`. That helpe
 3. The first operation that needs the network connects automatically. `unlock(params)` or `goOnline(params)` connects explicitly.
 4. `destroy()` closes the wallet and preserves its stored state. Reopen with a new engine and the same keys, network, and `dataDir`.
 
-Restore backups **after `init()` and before any connection or online operation**. `RgbLibWeb` has no `shutdown()` or `reinit()` extension. The facade's `initialize()` and `dispose()` alias `init()` and `destroy()`.
+Restore encrypted bytes **before opening the wallet**. Restore VSS **after `init()` and before connecting**. Open only one session per wallet profile across browser tabs. `RgbLibWeb` has no `shutdown()` or `reinit()` extension. The facade's `initialize()` and `dispose()` alias `init()` and `destroy()`.
 
 ### Default Endpoints
 
 Browser wallets require Esplora over HTTP(S). They cannot use an Electrum `ssl://` endpoint directly.
 
-| Network | Configuration |
-| --- | --- |
-| `signet` | Set `indexerUrl: 'https://mempool.space/signet/api'` and `proxyEndpoint: 'rpcs://staging.rgb-proxy.utexo.com/json-rpc'` explicitly |
-| `utexo` | Hosted Dev defaults: `https://dev.esplora-01.mint.utexo.com` and `rpcs://dev.rgb-proxy.utexo.com/json-rpc` |
-| `mainnet` | Override the engine's Electrum default with a compatible mainnet Esplora URL |
-| `regtest` | Configure the local Esplora and RGB proxy explicitly |
+| Network | Default Esplora indexer | Default RGB proxy |
+| --- | --- | --- |
+| `signet` | `https://sandbox.esplora-01.mint.utexo.com` | `rpcs://sandbox.rgb-proxy.utexo.com/json-rpc` |
+| `utexo` | `https://dev.esplora-01.mint.utexo.com` | `rpcs://dev.rgb-proxy.utexo.com/json-rpc` |
+| `mainnet` | `https://esplora-01.mint.utexo.com` | `rpcs://rgb-proxy.utexo.com/json-rpc` |
 
-The `utexo` Dev profile and public signet use different hosted infrastructure. Configure `evmRpcUrls` for the chain that issued the BFA asset. Services called by the browser must permit the application's origin through CORS.
+The engine applies these defaults automatically. For `regtest` and `signet_custom`, supply `indexerUrl` and `proxyEndpoint`. Configure `evmRpcUrls` for the chain that issued the BFA asset. Services called by the browser must permit the application's origin through CORS.
 
 ## On-chain Methods
 
@@ -103,16 +104,20 @@ The `utexo` Dev profile and public signet use different hosted infrastructure. C
 | --- | --- |
 | Bitcoin | `getAddress()`, `getBtcBalance(options?)`, `listUnspents(options?)`, `sendBtc(params)` |
 | UTXOs and fees | `createUtxos({ upTo?, num?, size?, feeRate?, skipSync? })`, `estimateFeeRate(blocks)` |
-| Assets | `listAssets(options?)`, `getAssetBalance(assetId)` |
+| Assets | `listAssets(options?)`, `getAssetBalance(assetId)`, `getAssetMetadata(assetId)` |
 | Issuance | `issueAssetNia(params)`, `issueAssetIfa(params)`, `inflate(params)` |
 | Invoices | `onchainReceive(params)`, `blindReceive(params)`, `witnessReceive(params)`, `decodeRGBInvoice({ invoice })` |
-| Sending | `onchainSend({ invoice, assetId?, amount?, feeRate?, minConfirmations?, witnessData?, donation?, skipSync? })` |
+| Sending | `onchainSend({ invoice, assetId?, amount?, feeRate?, minConfirmations?, witnessData?, donation?, skipSync? })`, `onchainSendBatch({ recipients, feeRate, ... })` |
 | History | `listTransfers(assetId?)`, `listTransactions(options?)` |
 | Settlement | `refresh(options?)`, `refreshWallet()`, `syncWallet()`, `failTransfers(params)` |
 
-Amounts in balances and invoices use safe integer base units; fee rates use integer sat/vB. `listAssets()` groups assets by schema, including `bfa`. Select USDT on Bitcoin by its expected BFA asset ID rather than its ticker alone.
+RGB inputs accept `bigint`, decimal strings or safe integer numbers. RGB balances and transfer amounts are `bigint`. BTC amounts use numbers in sats and fee rates use integer sat/vB. `listAssets()` groups assets by schema, including `bfa`. Select USDT on Bitcoin by its expected BFA asset ID rather than its ticker alone.
+
+For contract files, use `wallet.engine.importContract(bytes)` and `wallet.engine.exportContract(assetId)`. The Web engine also exposes `issueAssetCfaFromBytes()` and `issueAssetUdaFromBytes()` directly.
 
 `refresh()` returns per-transfer outcomes keyed by batch transfer ID. A successful send or one refresh does not establish settlement: refresh both wallets and inspect `listTransfers(assetId)` until the transfer is `Settled` or `Failed`.
+
+For fungible invoices, an explicit send amount overrides the invoice amount. Omit it to pay the amount on the invoice. See [amounts and invoice policies](/sdk/rgb-sdk#amounts-and-invoice-policies) for receiver checks.
 
 `wallet.beginEnd` exposes separate preparation and submission for RGB sends, BTC sends, UTXO creation, inflation, and burns. `wallet.psbt` provides `signPsbt()` and `estimateFee()` when signing keys are available. Watch-only wallets can use `beginEnd` with an external signer. See [Transaction Approval](/sdk/rgb-sdk#transaction-approval) for approval, cancellation, and recovery with a saved signed PSBT.
 
@@ -129,7 +134,7 @@ const receive = await receiverWallet.onchainReceive({
 const result = await senderWallet.onchainSend({
   invoice: receive.invoice,
   assetId,
-  amount: 100,
+  amount: 100n,
   feeRate: 2,
   minConfirmations: 1,
   witnessData: { amountSat: 1000 },
@@ -140,13 +145,13 @@ const result = await senderWallet.onchainSend({
 
 ## BFA Mints and Burns
 
-`getReceivedMint(recipientId, { refreshIncoming: true })` checks pending incoming mint consignments and returns the mint's EVM lock terms, or `undefined` if no checked mint is available. It does not progress outgoing sends or burns. Without `refreshIncoming`, it reads local state. Integer fields are exact decimal strings. The current Web engine does not return the checked consignment's `assetId`; WebRGB mint verification therefore requires an invoice that names the asset. See [received mint verification](/sdk/rgb-sdk#check-a-received-bfa-mint). BFA supply fields are optional.
+`getReceivedMint(recipientId, { refreshIncoming: true })` checks pending incoming mint consignments and returns the mint's EVM lock terms, or `undefined` if no checked mint is available. It does not progress outgoing sends or burns. Without `refreshIncoming`, it reads local state. The engine reads `assetId` from the checked consignment, including for an invoice that omitted the asset. The amount is a `bigint`. The deadline block and EVM chain ID are decimal strings. See [received mint verification](/sdk/rgb-sdk#check-a-received-bfa-mint).
 
-`getBfaCapabilities()` reports whether the wallet can burn and export proofs. `burn({ assetId, amount, burnRecipient?, feeRate, minConfirmations })` uses a decimal-string amount. A bridge BFA burn commits to the payout destination in `burnRecipient`; see [Mint and Burn Integration](/mint/mint-burn-integration).
+`getBfaCapabilities()` reports whether the wallet can burn and export proofs. `burn({ assetId, amount, burnRecipient?, feeRate, minConfirmations })` accepts an amount in base units. For a bridge burn, pass the 64-character hex destination commitment without `0x` as `burnRecipient`. See [Mint and Burn Integration](/mint/mint-burn-integration).
 
-The current WASM engine can burn but **cannot export consignments**. `getConsignment()` and `getConsignmentPath()` are absent. Do not offer a complete bridge redemption flow that depends on exporting the burn proof from this engine.
+Use `await wallet.getConsignment(assetId, txid)` to export the proof as Base64. Web has no filesystem path for a consignment. `RgbLibWeb.inspectConsignment()` reads its contents offline. Use `RgbLibWeb.validateConsignment()` for validation against the indexer and relevant EVM RPCs.
 
-This also affects [WebRGB](/sdk/rgb-sdk#webrgb-integration): a provider over `RgbLibWeb` does not advertise `burnAsset` or `getConsignment`, because WebRGB burn requires proof export.
+A [WebRGB provider](/sdk/rgb-sdk#webrgb-integration) can expose `burnAsset` when the wallet can burn and export consignments and the application configures payout routes.
 
 ## Backup and Restore
 
@@ -158,26 +163,24 @@ RGB recovery requires wallet state as well as the mnemonic. Backups restore only
 const bytes = await wallet.exportBackup({ password });
 await wallet.destroy();
 
-const restored = new UTEXOWallet({
-  engine: new RgbLibWeb({
-    network: 'signet',
-    mnemonic,
-    dataDir: 'restored-signet-wallet',
-    indexerUrl: 'https://mempool.space/signet/api',
-    proxyEndpoint: 'rpcs://staging.rgb-proxy.utexo.com/json-rpc',
-    evmRpcUrls: { '42161': 'https://arb1.arbitrum.io/rpc' },
-  }),
-});
+const config = {
+  network: 'signet',
+  mnemonic,
+  dataDir: 'restored-signet-wallet',
+  evmRpcUrls: { '42161': 'https://arb1.arbitrum.io/rpc' },
+} as const;
+await RgbLibWeb.restoreBackup({ bytes, password }, config);
+
+const restored = new UTEXOWallet({ engine: new RgbLibWeb(config) });
 await restored.init();
-await restored.restoreBackup({ bytes, password });
 await restored.unlock();
 ```
 
-The application stores the encrypted `Uint8Array`. Restore before the first connection. Existing local data is protected unless `overwrite: true` is explicitly supplied.
+Store the encrypted `Uint8Array` and restore with the static method before opening the destination profile. The instance method rejects with `UNSUPPORTED_CAPABILITY`. Existing local data is protected unless `overwrite: true` is explicitly supplied.
 
 ### VSS
 
-VSS is enabled by default on non-regtest networks, using an identity derived from the mnemonic and the configured server. Set `vssUrl: null` to disable it. Watch-only wallets need an explicit `vss` identity.
+The default server is `https://dev.vss-server.mint.utexo.com/vss`, a development service. The current Web engine derives its VSS identity from the BIP-39 seed. It cannot read older backups keyed from the mnemonic text. Keep an independent backup. VSS is off by default on `regtest` and `signet_custom`. Set `vssUrl: null` to disable it. Watch-only wallets need an explicit `vss` identity.
 
 | Method | Purpose |
 | --- | --- |
@@ -188,6 +191,8 @@ VSS is enabled by default on non-regtest networks, using an identity derived fro
 Successful mutations queue VSS uploads, but a successful wallet operation does not guarantee that the upload completed. Use `backupToVss()` for an explicit backup checkpoint and inspect its result.
 
 ## Errors and Migration
+
+Read the [IFA and BFA upgrade notes](/sdk/rgb-sdk#migration) before switching schemas. A VSS restore with `overwrite: true` replaces local Web state. Export a local backup first if you need to keep it.
 
 Use `isEngineError()` from the facade or core to inspect `code` and `operation`. Common failures include `INVALID_CONFIG`, `KEYS_UNAVAILABLE`, `INSUFFICIENT_FUNDS`, `WALLET_INVALID_STATE`, and `UNSUPPORTED_CAPABILITY`.
 

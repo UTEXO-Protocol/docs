@@ -9,7 +9,7 @@ description: "Transfer USDT between Ethereum and the Bitcoin RGB layer using the
 
 This guide walks you through both directions of a mint transfer: locking USDT from an EVM wallet and minting it on the Bitcoin RGB layer, and burning it to unlock it again. USDT from Ethereum, Polygon PoS, Plasma and Tron is supported — under the hood, it is routed through the USDT0 / LayerZero protocol to Arbitrum before being locked and minted as RGB USDT on Bitcoin. This routing is handled transparently; from your wallet, the experience is the same regardless of which network you connect from.
 
-For now, the Mint runs in the **staging environment**: Arbitrum mainnet on the EVM side and the public **Bitcoin signet** on the Bitcoin side. The only tested route is Arbitrum to Bitcoin (signet). Bitcoin mainnet is not available yet.
+For now, the Mint runs in the **staging environment**: Arbitrum mainnet on the EVM side and the public [**Bitcoin signet**](/usdt-on-bitcoin/signet) on the Bitcoin side. The only tested route is Arbitrum to Bitcoin (signet). Bitcoin mainnet is not available yet.
 
 <Warning>
   On staging, deposits on Arbitrum use real USDT0, while USDT on Bitcoin is a signet asset. Burn it back to unlock your USDT0. Signet blocks arrive about every 10 minutes, so Bitcoin confirmations take as long as on mainnet. Bitcoin transactions are on [mempool.space/signet](https://mempool.space/signet).

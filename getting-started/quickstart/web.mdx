@@ -13,7 +13,7 @@ Use **`UTEXOWallet` from `@utexo/rgb-sdk`** with **`RgbLibWeb` from `@utexo/rgb-
 - Signet BTC and a separately initialized sender holding the expected BFA asset
 - Secure mnemonic storage and a distinct wallet profile for each wallet
 
-This guide uses public Bitcoin signet. Browser indexers must use HTTP(S), so the example uses the public signet Esplora API with the Utexo staging RGB proxy.
+This guide uses the default Utexo Esplora and RGB proxy on Bitcoin Signet. The browser needs HTTP(S) access to both services. Check [IFA and BFA compatibility](/sdk/rgb-sdk#migration) before upgrading an existing wallet.
 
 ## Step 1: Install and Configure the Bundler
 
@@ -57,8 +57,8 @@ const wallet = new UTEXOWallet({
     network: 'signet',
     mnemonic: keys.mnemonic,
     dataDir: 'signet-rgb-receiver',
-    indexerUrl: 'https://mempool.space/signet/api',
-    proxyEndpoint: 'rpcs://staging.rgb-proxy.utexo.com/json-rpc',
+    indexerUrl: 'https://sandbox.esplora-01.mint.utexo.com',
+    proxyEndpoint: 'rpcs://sandbox.rgb-proxy.utexo.com/json-rpc',
     evmRpcUrls: { '42161': 'https://arb1.arbitrum.io/rpc' },
   }),
 });
@@ -68,7 +68,7 @@ await wallet.init();
 
 `init()` loads WASM and opens local wallet state. Network operations connect automatically; `unlock(params)` or `goOnline(params)` connects explicitly. Configure the sender with the same network services and its own keys and IndexedDB profile.
 
-The `dataDir` value is an IndexedDB prefix, not a filesystem path. Use it consistently when reopening. The EVM RPC validates BFA mint locks on Arbitrum. Browser access to all configured services requires compatible CORS settings.
+The `dataDir` value is an IndexedDB prefix, not a filesystem path. Use it consistently when reopening. The EVM RPC validates BFA mint locks on Arbitrum. Browser access to all configured services requires compatible CORS settings. By default Web queues encrypted backups to the [development VSS server](/sdk/web-sdk#vss) after changes. Set `vssUrl: null` to disable uploads.
 
 ## Step 4: Fund and Prepare the Receiver
 
@@ -87,7 +87,7 @@ Wait for the output transaction to confirm. A witness receive does not need a re
 
 ## Step 5: Select the BFA Asset
 
-The initialized `senderWallet` must hold the expected BFA asset and BTC for fees. Get `expectedAssetId` from authoritative deployment metadata.
+The initialized `senderWallet` must hold the expected BFA asset and BTC for fees. For USDT on Bitcoin, set `expectedAssetId` to the [Signet asset ID](/usdt-on-bitcoin/signet).
 
 ```javascript
 const { bfa } = await senderWallet.listAssets();
@@ -95,11 +95,10 @@ const asset = bfa.find((item) => item.assetId === expectedAssetId);
 if (!asset) throw new Error('The sender does not hold the expected BFA asset');
 
 const assetId = asset.assetId;
-const amount = 10 ** asset.precision;
-if (!Number.isSafeInteger(amount)) throw new Error('Amount exceeds the safe integer range');
+const amount = 10n ** BigInt(asset.precision);
 ```
 
-The current Web engine lists BFA assets in `listAssets().bfa`. Amounts use safe integer base units; this example sends one displayed unit.
+The current Web engine lists BFA assets in `listAssets().bfa`. This example sends one displayed unit using `bigint` base units.
 
 ## Step 6: Create an Invoice and Send
 
@@ -127,11 +126,15 @@ The receive invoice omits an asset ID because the receiver has not learned the a
 ```javascript
 await senderWallet.refresh();
 await wallet.refresh();
-console.log('Receiver transfers:', await wallet.listTransfers(assetId));
-console.log('Receiver balance:', await wallet.getAssetBalance(assetId));
+const transfers = await wallet.listTransfers();
+const incoming = transfers.find((t) => t.invoiceString === receive.invoice);
+console.log('Receive status:', incoming?.status);
+if (incoming?.status === 'Settled') {
+  console.log('Receiver balance:', await wallet.getAssetBalance(assetId));
+}
 ```
 
-Repeat refreshes on both wallets and inspect transfer status. One refresh does not guarantee that consignments and Bitcoin confirmations have arrived.
+Refresh both wallets until the receive is `Settled` or `Failed`. Look up the invoice without an asset filter while the receiver is still learning the asset.
 
 ## Step 8: Back Up and Close
 
@@ -143,11 +146,11 @@ await wallet.destroy();
 
 The application supplies `backupPassword` and persists the encrypted bytes with `saveEncryptedBackup()`. Back up and close the sender too. A mnemonic alone does not recover RGB state.
 
-For restore, create a new engine with the same keys and a separate `dataDir`, call `init()`, then `restoreBackup({ bytes, password })` **before connecting**. VSS backups are also available; see [Backup and Restore](/sdk/web-sdk#backup-and-restore).
+Restore encrypted bytes with `await RgbLibWeb.restoreBackup({ bytes: backupBytes, password: backupPassword }, config)` **before opening the wallet**. For VSS, call `restoreFromVss()` after `init()` and before connecting. See [Backup and Restore](/sdk/web-sdk#backup-and-restore).
 
 ## BFA Burns and Lightning
 
-The Web engine supports local burns but does not export consignments. A bridge redemption that requires a burn proof cannot be completed through this engine alone. WebRGB providers over it therefore do not advertise `burnAsset` or `getConsignment`.
+The Web engine can export a burn proof with `getConsignment(assetId, txid)`. Check `getBfaCapabilities()` before offering a burn. A WebRGB provider also needs a configured payout route. See [BFA mints and burns](/sdk/web-sdk#bfa-mints-and-burns).
 
 Lightning, channels, LSP, and APay are absent. Separate experimental Lightning integrations remain WIP, testing-only, and not recommended for production.
 
@@ -159,7 +162,7 @@ Lightning, channels, LSP, and APay are absent. Separate experimental Lightning i
 | WASM fails to load | Check the emitted asset URL, bundler configuration, and optional `wasmUrl` |
 | Indexer rejected | Use HTTP(S) Esplora; browser wallets cannot use Electrum |
 | BFA transfer pending | Check the asset ID, `evmRpcUrls`, proxy, and refresh results |
-| Restore rejected | Restore after `init()` but before any online call, into a fresh profile |
+| Restore rejected | Restore bytes before opening the wallet, or VSS after `init()` and before connecting |
 | Network requests fail | Check CORS and endpoint availability |
 | Engine contract mismatch | Install compatible facade, engine, and core packages |
 
