@@ -27,7 +27,7 @@ An intent uses a quote owned by the authenticated affiliate. A quote can create 
 | --- | --- | --- | --- |
 | `quote_id` | string | Yes | UUID from the [quote response](/product-suite/swap/api/quotes). |
 | `user_source_address` | string | Yes | Address that supplies the source tokens. For BTC deposits, use a [native SegWit or Taproot address](/product-suite/swap/resolver-integration/bitcoin-settlement#psbt-inputs). P2SH and legacy addresses return error code `26`. |
-| `user_destination_address` | string | Yes | Address on the destination network that receives the output tokens. |
+| `user_destination_address` | string | Yes | Address on the destination network that receives the output tokens. For an optimized swap on Solana, it must be the source wallet, or creation fails with code `26`. |
 | `refund_address` | string | Yes | Address on the source network that receives a refund. |
 | `user_source_public_key` | string | For Bitcoin | Public key for a Bitcoin source, including [RGB USDT](/product-suite/swap/api/intents/approvals/rgb). Solana uses `user_source_address` as the public key. |
 | `referrer_id` | string | No | Identifier available as a swap-history filter. |
@@ -42,10 +42,12 @@ The response uses these common fields:
 | --- | --- | --- |
 | `intent_id` | string | Intent UUID. |
 | `deadline_secs` | integer | Intent deadline as a Unix timestamp in seconds. |
+| `deposit_deadline_secs` | integer, optional | For `broadcast` and `transfer`: the time by which the deposit must be both mined and reported, as a Unix timestamp in seconds. Omitted for the approval flows. |
 | `secret_hash` | string | Hex-encoded secret hash. Bitcoin uses double SHA-256. EVM, Tron, and Solana use Keccak-256. |
 | `approval_mechanism` | string | Funding flow selected for this intent. |
-| `params_to_sign` | object | Approval data, or an empty object for `broadcast`. |
-| `deposit_tx_data` | object or null | Transaction or invoice data for the user-broadcast flow. |
+| `params_to_sign` | object | Approval data, or an empty object for `broadcast` and `transfer`. |
+| `deposit_tx_data` | object, optional | Transaction or invoice data for the user-broadcast flow. Omitted in the other flows. |
+| `transfer_address` | string, optional | For `transfer`: the address that receives the user's deposit. Omitted in the other flows. |
 
 The affiliate's configuration selects the funding flow. RGB sources always use `broadcast`. The request does not select the flow.
 
@@ -55,6 +57,7 @@ The affiliate's configuration selects the funding flow. RGB sources always use `
 | `htlc` | Bitcoin | Sign the listed PSBT inputs and submit a `psbt` approval. |
 | `cosign` | Solana | Sign the versioned transaction and submit a `cosign` approval. |
 | `broadcast` | Depends on affiliate configuration. Required for RGB sources. | Sign and broadcast the returned transaction, or pay the RGB invoice. [Report the transaction hash](/product-suite/swap/api/intents/deposits). |
+| `transfer` | Depends on affiliate configuration. | [Send the source tokens to `transfer_address`](/product-suite/swap/api/intents/deposits#fund-by-direct-transfer) and report the transaction hash. |
 
 ### Permit2
 
@@ -72,7 +75,7 @@ For `permit2`, `params_to_sign` contains these fields:
 | `additional_data.witness_type_string` | Witness type suffix used in the Permit2 hash. |
 | `additional_data.witness_hash` | Hex-encoded hash of the witness. |
 
-`deposit_tx_data` is `null` in the approval flows. Signing procedures are in [Sign an EVM intent](/product-suite/swap/api/intents/approvals/evm) and [Sign a Tron intent](/product-suite/swap/api/intents/approvals/tron).
+`deposit_tx_data` is omitted in the approval flows: branch on `approval_mechanism`, not on a `null` value. Signing procedures are in [Sign an EVM intent](/product-suite/swap/api/intents/approvals/evm) and [Sign a Tron intent](/product-suite/swap/api/intents/approvals/tron).
 
 <Note>
 	The EVM response includes `domain.version: "1"`, but the current Permit2 verifier hashes a domain without `version`. The signing examples omit that field to match verification. Tron returns `version: null`.
@@ -118,6 +121,7 @@ An RGB response includes these fields:
 {
 	"intent_id": "8a2d3f92-2a2b-4e4c-9d8a-3c9f92e4a111",
 	"deadline_secs": 1793700000,
+	"deposit_deadline_secs": 1793696400,
 	"secret_hash": "0x19875e12d834bc245b834c4c031d4b89c6354fba4575e44dd26f37d367a44926",
 	"approval_mechanism": "broadcast",
 	"params_to_sign": {},

@@ -39,12 +39,12 @@ POST /affiliate/v1/quotes/best
 | `dest_token` | string | Yes | Destination token address |
 | `amount` | number | Yes | Positive amount in whole-token units. For example, `100` means 100 tokens. |
 | `slippage_bps` | string | Yes | Integer basis points from `"0"` through `"10000"`. |
-| `swap_type` | string | No | `standard` or `optimized`. If omitted or `null`, the API selects an optimized same-chain swap when both the network and resolver support it. Otherwise, it selects `standard`. |
-| `retail_user_id` | string | No | Your own user identifier, for analytics and user-level tracking |
-| `user_meta` | JSON value | No | Metadata forwarded to resolvers, or `null`. |
+| `swap_type` | string | No | `standard` or `optimized`. If omitted or `null`, the API selects an optimized same-chain swap when both the network and resolver support it. Otherwise, it selects `standard`. Bitcoin has no optimized swaps: an explicit `optimized` request there returns code `23`. |
+| `retail_user_id` | string | No | Your own user identifier, for analytics and user-level tracking. It is forwarded to resolvers, so use a pseudonymous value |
+| `user_meta` | JSON value | No | Metadata forwarded to resolvers, or `null`. Do not put personal data or secrets here. |
 | `affiliate_fees` | array or null | No | Fee rates for this quote. See [Affiliate fees](#affiliate-fees). |
 
-Omit `deposit_type` from the quote request. The response identifies an escrowed deposit with `"deposit_type": "escrowed"`.
+Omit `deposit_type` from the quote request. The API selects it and returns it: `escrowed` locks the source funds in an escrow, and `direct` sends them to the resolver. `direct` is possible only in the approval flow. See [Direct deposits](/product-suite/swap/security-model#direct-deposits).
 
 `optimized` is available only for same-chain swaps. Network IDs are Utexo identifiers, not EVM chain IDs.
 

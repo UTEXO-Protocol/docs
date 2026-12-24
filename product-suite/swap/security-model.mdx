@@ -4,11 +4,11 @@ description: "How escrow release and refund deadlines affect swap settlement."
 sidebarTitle: "Security model"
 ---
 
-Utexo Swap uses escrow for standard swaps and atomic settlement for optimized same-chain swaps.
+Utexo Swap settles a standard swap through an escrow or a direct deposit, and an optimized same-chain swap in one atomic transaction. The quote names the path in `swap_type` and `deposit_type`.
 
 ## Escrowed deposits
 
-An escrowed standard swap locks source funds under chain-specific settlement rules. After Utexo verifies destination fulfillment, it reveals the secret that permits the resolver to claim the source funds.
+When `deposit_type` is `escrowed`, a standard swap locks source funds under chain-specific settlement rules. After Utexo verifies destination fulfillment, it reveals the secret that permits the resolver to claim the source funds.
 
 When a user funds a provided escrow address, the funds remain subject to the same claim and refund conditions.
 
@@ -20,13 +20,25 @@ When a user funds a provided escrow address, the funds remain subject to the sam
 
 The source deposit, destination fulfillment, and source withdrawal are separate on-chain transactions. A refund requires an on-chain transaction. A standard cross-chain swap does not revert both chains as one atomic transaction.
 
+## Direct deposits
+
+When `deposit_type` is `direct`, the signed approval moves the source tokens to the resolver, with no escrow. The escrow protections on this page do not apply: the user relies on the resolver to deliver the destination tokens or to return the source tokens. The API can select this path in the approval flow when the resolver supports it. Broadcast and transfer intents are always escrowed.
+
+Check `deposit_type` before you ask the user to sign. If your product needs escrow, do not use a quote with `direct`.
+
 ## Optimized same-chain swaps
 
 An optimized swap exchanges the source and destination tokens in one atomic transaction. The quote identifies this path with `swap_type: "optimized"`.
 
 ## Refunds
 
-Escrowed swaps use deadlines to bound the resolver's claim and the refund path. The intent supplies `refund_address` and `deadline_secs`. A fast refund uses resolver and protocol cooperation. A timelock refund becomes available after its deadline.
+Three times matter, and they are not the same:
+
+- **Deposit deadline** (`deposit_deadline_secs`): the user's deposit must be mined and reported by then. A later deposit needs a manual refund.
+- **Intent deadline** (`deadline_secs`): the swap must be fulfilled by then.
+- **Refund eligibility**: a timelock refund becomes possible after its deadline in the escrow.
+
+A refund goes to the intent's `refund_address`. A fast refund uses resolver and protocol cooperation. A timelock refund also needs a signature that Utexo provides on EVM, Tron and Solana, so the user cannot take the funds back alone when the deadline passes. The deadline opens the refund path. It does not cancel a claim that the resolver can already make with the secret.
 
 For Bitcoin and RGB, the protocol key controls the timelock refund leaf. The user's Bitcoin key does not spend that leaf directly. RGB refunds also require a valid consignment that moves the allocation.
 

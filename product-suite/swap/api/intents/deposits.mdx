@@ -4,7 +4,7 @@ description: "Broadcast a user-funded transaction and report its hash for a broa
 sidebarTitle: "User deposits"
 ---
 
-Use this procedure when [intent creation](/product-suite/swap/api/intents/creation) returns `approval_mechanism: "broadcast"`.
+Use this procedure when [intent creation](/product-suite/swap/api/intents/creation) returns `approval_mechanism: "broadcast"` or `"transfer"`.
 
 ## Fund the intent
 
@@ -14,7 +14,17 @@ Use this procedure when [intent creation](/product-suite/swap/api/intents/creati
 
 For Solana transactions, preserve the existing signatures and message. Changing the blockhash invalidates existing signatures. For RGB wallet details, see [Fund an RGB intent](/product-suite/swap/api/intents/approvals/rgb).
 
-For EVM and Tron, `deposit_tx_data.EvmLike.transaction` contains contract calldata, not a complete transaction. Submit that calldata to the source network's configured Utexo router. The response does not include the router address, gas settings, or transaction value. Those settings come from your network configuration. `resolver_deposit_address` is not the router address.
+For EVM and Tron, `deposit_tx_data.EvmLike.transaction` contains contract calldata, not a complete transaction. Submit that calldata to the Utexo router of the source network. The response does not include the router address, gas settings, or transaction value. Get the router address and the value rules for each network from Utexo before you go live, and check the address against that list before every transaction. `resolver_deposit_address` is not the router address.
+
+## Fund by direct transfer
+
+For `approval_mechanism: "transfer"`, `deposit_tx_data` is not returned. The user makes an ordinary token transfer:
+
+1. Check that enough time is left before `deposit_deadline_secs`.
+2. Send exactly the quote's `source_amount_lots` of `source_token`, on the source network, to `transfer_address`. On EVM and Tron, the source token cannot be the native coin: [wrap it first](/product-suite/swap/on-chain-helpers/wrap-native-tokens).
+3. Save the transaction hash and report it as below.
+
+Send one transfer per intent, and do not reuse the address for another swap. The deposit is matched to the intent by the hash you report, so always report it: on Solana, `transfer_address` is a vault that several swaps share.
 
 ## Report the transaction
 
@@ -42,8 +52,10 @@ A successful response returns HTTP `200` with a Unix timestamp in seconds:
 
 For an optimized single-chain swap, report the hash to `POST /affiliate/v1/intents/{intent_id}/add-swap` instead. The body has the same `tx_hash` field. Success returns HTTP `200` with an empty body.
 
+Reporting the same hash again is safe. The first hash you report is kept: a different hash for the same intent returns HTTP `409` with code `84`. Check the first transaction instead of sending the funds again.
+
 ## Track the result
 
-[Poll the intent status](/product-suite/swap/api/intents/status) until the swap completes or enters a refund path.
+[Poll the intent status](/product-suite/swap/api/intents/status) until the swap completes or enters a refund path. `ManualRefundRequired` means that the deposit missed its deadline: contact Utexo with the intent ID and the transaction hash.
 
 For an RGB deposit, the API returns HTTP 200 with the fulfillment deadline once it accepts the transaction hash. The consignment is then verified in the background; follow the result through the [intent status](/product-suite/swap/api/intents/status). If the API returns HTTP 500, wait briefly and submit the same transaction hash again.

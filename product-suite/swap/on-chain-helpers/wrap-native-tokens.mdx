@@ -6,7 +6,7 @@ sidebarTitle: "Wrap native tokens"
 
 ## Overview
 
-For the Permit2 approval flow on EVM and Tron, wrap native source assets before you request a quote. For example, wrap ETH into WETH, then use the WETH contract address as `source_token`. A native source token in this flow returns error code `43`.
+For the Permit2 approval flow and the user-transfer flow on EVM and Tron, wrap native source assets before you request a quote. For example, wrap ETH into WETH, then use the WETH contract address as `source_token`. A native source token in these flows returns error code `43`.
 
 The user-broadcast flow can use native source deposits when the network and resolver support them. Bitcoin and Solana also support native source assets. On EVM destination chains, settlement can return native ETH through unwrapping.
 

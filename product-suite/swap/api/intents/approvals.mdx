@@ -4,7 +4,7 @@ description: "Attach the user's signed approval to an intent so it can be execut
 sidebarTitle: "Approvals"
 ---
 
-This endpoint attaches a signed approval for `permit2`, `htlc`, or `cosign` intents. For `broadcast`, the client [reports the user's transaction hash](/product-suite/swap/api/intents/deposits) instead.
+This endpoint attaches a signed approval for `permit2`, `htlc`, or `cosign` intents. For `broadcast` and `transfer`, the client [reports the user's transaction hash](/product-suite/swap/api/intents/deposits) instead.
 
 ```http
 POST /affiliate/v1/intents/{intent_id}/approvals
@@ -22,7 +22,7 @@ The body depends on the approval mechanism returned when the intent was created.
 	"signed_data": "0x..."
 }
 ```
-    `signed_data` is the Permit2 signature. See [Signing for EVM](/product-suite/swap/api/intents/approvals/evm) and [Signing for Tron](/product-suite/swap/api/intents/approvals/tron).
+    `signed_data` is the Permit2 signature: a hex string of 64 or 65 bytes, with or without `0x`. Invalid hex returns code `8`, and another length returns code `28`. See [Signing for EVM](/product-suite/swap/api/intents/approvals/evm) and [Signing for Tron](/product-suite/swap/api/intents/approvals/tron).
 
     If the API returns [error code](/product-suite/swap/development/errors) **25**, the source-token balance or Permit2 allowance is insufficient. Both must cover the quoted source amount. See [Approve for Permit2](/product-suite/swap/on-chain-helpers/approve-for-permit2).
   </Tab>

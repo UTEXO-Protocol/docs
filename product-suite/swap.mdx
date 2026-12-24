@@ -10,15 +10,19 @@ Utexo Swap connects user swap requests with resolvers that quote and fulfill the
 
 A client requests a quote for a source token, destination token, and amount. The API selects the quote with the highest minimum destination amount.
 
-The client creates an intent from that quote and supplies the user's source, destination, and refund addresses. The response identifies how to fund the intent. Depending on the affiliate configuration, the user submits a signed approval or broadcasts a transaction. RGB sources use a witness invoice in the broadcast flow.
+The client creates an intent from that quote and supplies the user's source, destination, and refund addresses. The response identifies how to fund the intent. Depending on the affiliate configuration, the user submits a signed approval, broadcasts a prepared transaction, or transfers the tokens to a deposit address. RGB sources use a witness invoice in the broadcast flow.
 
 After the source deposit is confirmed, the resolver delivers the destination tokens. The client tracks the intent through settlement or its refund path.
 
 [Execute a swap](/product-suite/swap/development/user-flow) covers the integration procedure. [Networks and tokens](/product-suite/swap/api/networks-and-tokens) lists assets visible to your affiliate.
 
+<Note>
+  This section describes every route that the API can serve. The routes you can use depend on your affiliate and on the environment. Check `GET /affiliate/v1/networks` and request a quote before you offer a route to users. RGB USDT routes are not generally available yet.
+</Note>
+
 ## Settlement
 
-Standard swaps lock source funds in escrow using these mechanisms:
+Quotes with `deposit_type: "escrowed"` lock source funds in escrow using these mechanisms:
 
 | Network | Mechanism |
 | --- | --- |
@@ -26,6 +30,8 @@ Standard swaps lock source funds in escrow using these mechanisms:
 | Tron | The EVM escrow model on Tron. |
 | Solana | A shared token vault with an `EscrowCheck` PDA that records each order. |
 | Bitcoin | A Taproot hash time-locked contract, or HTLC. |
+
+A quote with `deposit_type: "direct"` has no escrow: the approval sends the source tokens to the resolver. See [Direct deposits](/product-suite/swap/security-model#direct-deposits).
 
 Optimized same-chain swaps settle in one atomic transaction. Standard swaps settle through separate source and destination transactions. [Security model](/product-suite/swap/security-model) explains escrow release and refunds.
 

@@ -23,7 +23,7 @@ Utexo sends the same fee names, rates, networks, and tokens to every resolver it
 ## Before you start
 
 1. Get an API key and send it in the `X-API-Key` header from your server. See [Authorization](/product-suite/swap/development/authorization).
-2. Agree your fee settings with Utexo: your affiliate name, your default fee, and the name, rate, network, and token for each client. **[TBD: how affiliates submit and change fee settings]**
+2. Agree your fee settings with Utexo: your affiliate name, your default fee, and the name, rate, network, and token for each client. To change a saved setting later, contact Utexo.
 3. If you want to set rates per quote, ask Utexo to enable fee overrides. They are off for new affiliates.
 
 ## Set fees on a quote
@@ -144,7 +144,7 @@ This excerpt shows one record. The full array for the quote above also has recor
 A fee can stay `Created` when a swap does not complete, for example when the intent is declined or lapses, or when a late deposit is refunded manually. Check the intent `status` together with the fee `status`.
 
 <Note>
-  On `optimized` same-chain swaps, the fee stays `Created` after the swap reaches `Fulfilled`. If you omit `swap_type`, the API can select `optimized`, so check `swap_type` in the quote. **[TBD: confirm whether this is intended]**
+  On `optimized` same-chain swaps, the fee stays `Created` after the swap reaches `Fulfilled`. If you omit `swap_type`, the API can select `optimized`, so check `swap_type` in the quote. Do not use `ToSettle` alone to find earned fees on these swaps: check the intent `status` too.
 </Note>
 
 ## Settlement
@@ -157,7 +157,7 @@ A fee can stay `Created` when a swap does not complete, for example when the int
 
 A `ToSettle` status does not mean that a payout has been sent or scheduled.
 
-**[TBD: how earned fees are paid until automatic settlement is available, including who starts the payout, how often, any minimum, and how a payout is confirmed]**
+Agree with Utexo how and when earned fees are paid before you go live. Keep your own record of the fees on fulfilled swaps to reconcile a payout.
 
 ## Limits and errors
 

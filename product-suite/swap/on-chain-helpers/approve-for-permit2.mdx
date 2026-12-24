@@ -18,10 +18,11 @@ const ERC20_ABI = [
 async function approvePermit2(
   tokenAddress: string,
   permit2Address: string,
+  amount: bigint, // the quote's source_amount_lots
   signer: ethers.Signer,
 ): Promise<ethers.TransactionReceipt> {
   const token = new ethers.Contract(tokenAddress, ERC20_ABI, signer);
-  const transaction = await token.approve(permit2Address, ethers.MaxUint256);
+  const transaction = await token.approve(permit2Address, amount);
   const receipt = await transaction.wait();
 
   if (!receipt) {
@@ -32,4 +33,15 @@ async function approvePermit2(
 }
 ```
 
-Check the existing allowance before submitting a new approval transaction and wait for confirmation before signing the Permit2 payload.
+Before you approve, check that `permit2Address` is the `permit2_contract_address` from the intent, on the same chain. Check the existing allowance first, and wait for confirmation before signing the Permit2 payload. If the token requires it, set an existing allowance to `0` before changing it.
+
+An unlimited allowance (`ethers.MaxUint256`) avoids a new approval for every swap, but it stays in place until the user revokes it with an approval of `0`. Ask for it only with the user's consent.
+
+On Tron, make the same `approve` call on the TRC-20 contract with TronWeb. Set a fee limit, and approve the Tron Permit2 address from the intent:
+
+```ts
+const token = await tronWeb.contract(TRC20_ABI, tokenAddress);
+const txId = await token
+  .approve(permit2Address, amount.toString())
+  .send({ feeLimit: 100_000_000 }); // in SUN, so 100 TRX at most
+```

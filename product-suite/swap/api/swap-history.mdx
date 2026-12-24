@@ -29,6 +29,12 @@ GET /affiliate/v1/swaps/history
   Either `wallet` or `retail_id` must be specified. Omitting both returns HTTP `422` with error code `42`. Results are scoped to the authenticated affiliate.
 </Info>
 
+<Warning>
+  `wallet` and `retail_id` are combined with **OR**. A request with both returns swaps that match either one, which can include another user's swaps. To show a user their own history, send only one of them, and check in your backend that it belongs to that user. A wallet matches as the source or the destination address.
+</Warning>
+
+The history lists swaps that have an execution record. Use the [intent status](/product-suite/swap/api/intents/status) to follow an intent that is not funded yet.
+
 ## Response
 
 A paginated list of swaps. Each item includes the intent status, transaction metadata, swap details, and [fee records](/product-suite/swap/development/affiliate-fees#track-fees).
