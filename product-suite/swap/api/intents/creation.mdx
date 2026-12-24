@@ -29,7 +29,7 @@ An intent uses a quote owned by the authenticated affiliate. A quote can create 
 | `user_source_address` | string | Yes | Address that supplies the source tokens. For BTC deposits, use a [native SegWit or Taproot address](/product-suite/swap/resolver-integration/bitcoin-settlement#psbt-inputs). P2SH and legacy addresses return error code `26`. For a `transfer` intent, this limit applies only when you send `user_source_public_key`. |
 | `user_destination_address` | string | Yes | Address on the destination network that receives the output tokens. For an optimized swap on Solana, it must be the source wallet, or creation fails with code `26`. For an RGB destination, it is an RGB invoice, not a Bitcoin address. |
 | `refund_address` | string | Yes | Address on the source network that receives a refund. On EVM, Tron and Solana, set it to `user_source_address`: the escrow can refund only the source address, and a different value can block the refund. |
-| `user_source_public_key` | string | For Bitcoin | Public key for a Bitcoin source, including [RGB USDT](/product-suite/swap/api/intents/approvals/rgb). Solana uses `user_source_address` as the public key. |
+| `user_source_public_key` | string | For Bitcoin, except `transfer` | Public key for a Bitcoin source, including [RGB USDT](/product-suite/swap/api/intents/approvals/rgb). Optional for a Bitcoin `transfer` intent. Solana uses `user_source_address` as the public key. |
 | `referrer_id` | string | No | Identifier available as a swap-history filter. |
 
 `retail_user_id` belongs to the quote request. Intent creation copies that identifier and the [affiliate fees](/product-suite/swap/development/affiliate-fees#track-fees) from the quote.
