@@ -8,9 +8,13 @@ Use this procedure when [intent creation](/product-suite/swap/api/intents/creati
 
 ## Fund the intent
 
-1. Read `approval_mechanism` from the intent response.
+1. Read `approval_mechanism` and `deposit_deadline_secs` from the intent response.
 2. Sign and broadcast the transaction in `deposit_tx_data`. For RGB, pay `deposit_tx_data.RgbLock.witness_invoice` with an RGB wallet instead.
 3. Save the transaction hash.
+
+<Warning>
+  `deposit_deadline_secs` is a Unix timestamp in seconds. By then the deposit must be **both mined and [reported](#report-the-transaction)**. If too little time is left for the transaction to confirm, do not send it: create a new intent. A late deposit is not swapped and needs a manual refund, so contact Utexo with the intent ID.
+</Warning>
 
 For Solana transactions, preserve the existing signatures and message. Changing the blockhash invalidates existing signatures. For RGB wallet details, see [Fund an RGB intent](/product-suite/swap/api/intents/approvals/rgb).
 

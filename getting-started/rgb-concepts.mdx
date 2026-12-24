@@ -16,6 +16,12 @@ What this means for an integration:
 - **Your node holds the state:** the wallet data (and its backups) is the record of your balances. Back it up after every significant change.
 - **Both sides take part:** the receiver creates an invoice first, and both wallets refresh until the transfer settles.
 
+<Warning>
+  **Use a wallet in one place at a time.** Do not open the same mnemonic in two apps or on two devices. Each copy keeps its own RGB state, so one copy does not see the transfers made by the other. It can then spend a Bitcoin output that holds your RGB assets, and those assets are lost.
+
+  To move a wallet, back it up, close it, and restore the backup in the new place. The mnemonic alone does not restore RGB assets.
+</Warning>
+
 ## UTXOs as anchors: vanilla and colored
 
 Every RGB allocation is bound to a Bitcoin UTXO. Wallets therefore keep two kinds of outputs:

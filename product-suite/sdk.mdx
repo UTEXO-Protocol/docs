@@ -83,7 +83,13 @@ Both facade engines return a checked mint's asset ID and EVM lock terms through 
 
 ### Backup and Restore
 
-A mnemonic restores keys and Bitcoin, but RGB also requires wallet state. Backups are engine-specific:
+A mnemonic restores keys and Bitcoin, but RGB also requires wallet state.
+
+<Warning>
+  Never run the same mnemonic in two apps, devices or engines at once. Each keeps its own RGB state, and a copy that is out of date can spend outputs that hold RGB assets. See [Client-side validation](/getting-started/rgb-concepts#client-side-validation).
+</Warning>
+
+Backups are engine-specific:
 
 | Engine | Backup | Restore |
 | --- | --- | --- |

@@ -12,6 +12,8 @@ USDT0 settles natively on Arbitrum, which acts as the hub; Ethereum, Polygon PoS
 <Info>
   **Base URL:** `https://gateway.mint.utexo.com/api/v0`
 
+  Until minting on Bitcoin mainnet opens, this URL serves the Sandbox environment: deposits lock **real USDT0 on Arbitrum One** and mint the [Signet asset](/usdt-on-bitcoin/signet). Both assets use network ID `827166`, so check that the asset ID from `GET /networks/827166/supported-tokens` is the one you expect before you pay for a mint.
+
   All paths in this reference are relative to the base URL. Contact the Utexo team for access to the test environment before launch.
 
   **Interactive API docs:** [https://gateway.mint.utexo.com/api/v0/docs/](https://gateway.mint.utexo.com/api/v0/docs/)
@@ -45,10 +47,10 @@ The Mint moves USDT in two directions: **lock and mint** (USDT0 on EVM → USDT 
     The recipient's RGB wallet creates an invoice for the USDT asset.
   </Step>
   <Step title="Prepare the mint">
-    `POST /mint/op-id` - submit the invoice, the gross deposit, the source network and the token ID. The response contains the `opId`, the `settlementData` to pass to the deposit, and `ttlSeconds`. If the source network uses an entrypoint contract, the response also contains an `entrypoint` object.
+    `POST /mint/op-id` - submit the invoice, the gross deposit, the source network, the depositor's address and the token ID. The response contains the `opId`, the `settlementData` and `authorization` to pass to the deposit, and `ttlSeconds`. If the source network uses an entrypoint contract, the response contains an `entrypoint` object instead of `authorization`.
   </Step>
   <Step title="Lock USDT0">
-    Before `ttlSeconds` runs out, the user calls `fundsIn()` on the Arbitrum bridge contract with `depositAmount` and passes `settlementData` verbatim as the `settlementData` argument. On a network that uses an entrypoint contract, the user calls that contract with the returned `depositParams` instead. This step happens **client-side**; the API does not broadcast the transaction.
+    Before `ttlSeconds` runs out, the user calls `fundsIn()` on the Arbitrum bridge contract from the depositor's address with `depositAmount`, passes `settlementData` verbatim as the `settlementData` argument, and passes `authorization` as the last argument. On a network that uses an entrypoint contract, the user calls that contract with the returned `depositParams` instead. This step happens **client-side**; the API does not broadcast the transaction.
   </Step>
   <Step title="Track the mint">
     `GET /lock/{opId}/status` - poll until the status is `completed` or `expired`.
@@ -100,7 +102,7 @@ An account without approved KYC or KYB can mint only up to a cumulative limit se
 curl -X POST https://gateway.mint.utexo.com/api/v0/mint/op-id \
   -H "X-API-Key: <API_KEY>" \
   -H "Content-Type: application/json" \
-  -d '{"networkId": 827166, "sourceNetworkId": 42161, "tokenId": 2, "invoice": "rgb:...", "amount": 1000000}'
+  -d '{"networkId": 827166, "sourceNetworkId": 42161, "sourceAddress": "0x...", "tokenId": 2, "invoice": "rgb:...", "amount": 1000000}'
 ```
 
 ---
@@ -292,6 +294,7 @@ Prepares the RGB side of a lock-and-mint transfer and returns the data the depos
 {
   "networkId": 827166,
   "sourceNetworkId": 42161,
+  "sourceAddress": "0x...",
   "tokenId": 2,
   "invoice": "rgb:...",
   "amount": 1000000
@@ -302,7 +305,7 @@ Prepares the RGB side of a lock-and-mint transfer and returns the data the depos
 | --- | --- | --- | --- |
 | `networkId` | `integer` | Yes | RGB network ID (not the EVM source chain) |
 | `sourceNetworkId` | `integer` | Yes | EVM network the deposit is sent from |
-| `sourceAddress` | `string` | No | Address that sends the deposit. Required when the source network uses an entrypoint contract |
+| `sourceAddress` | `string` | Yes | Address that sends the deposit, in the format of the source network. The bridge's permit names it, so the deposit must come from this address |
 | `tokenId` | `integer` | Yes | Token ID of the deposited token on the source network |
 | `assetId` | `string` | No | RGB asset ID. Omit to use the standard USDT asset |
 | `invoice` | `string` | Yes | Invoice created by the recipient's RGB wallet |
@@ -312,22 +315,32 @@ Prepares the RGB side of a lock-and-mint transfer and returns the data the depos
 
 ```json
 {
+  "lockId": "5b1d...07c3",
+  "witnessTxId": "c2a4...9e10",
   "opId": "9f2c...e41a",
   "ttlSeconds": 1800,
-  "settlementData": "0x9f2c...e41a",
+  "settlementData": "0x5b1d...",
   "depositAmount": "1000000",
-  "mintAmount": "<deposit less commission>"
+  "mintAmount": "<deposit less commission>",
+  "authorization": {
+    "nonce": "0x5b1d...07c3",
+    "deadline": 1795170000,
+    "signature": "0x8c1e...4b1c"
+  }
 }
 ```
 
 | Field | Description |
 | --- | --- |
+| `lockId` | Lock ID of the mint, hex: a hash of `opId` and `witnessTxId`. `settlementData` carries it, and it is the nonce of `authorization` |
+| `witnessTxId` | ID of the Bitcoin transaction that will anchor the mint |
 | `opId` | RGB operation ID of the mint. Use it to track the mint |
 | `ttlSeconds` | Time available to submit the matching deposit |
-| `settlementData` | ABI-encoded `opId`. Pass it verbatim as the `settlementData` argument of `fundsIn()`; do not pass `opId` directly |
+| `settlementData` | `0x` hex of `abi.encode(uint256 lockId, uint64 beforeBlock)` followed by one flat fee type byte: `0` for a blinded invoice, `1` for a witness invoice. `beforeBlock` is the Arbitrum block that the deposit must be included before. Pass it verbatim as the `settlementData` argument of `fundsIn()` |
 | `depositAmount` | Gross deposit in base units: the amount `fundsIn()` transfers |
 | `mintAmount` | Amount minted on Bitcoin, in base units: the deposit less the bridge commission |
-| `entrypoint` | Present only when the source network uses an entrypoint contract: `contractAddress`, `depositParams` (`amountLD`, `minAmountLD`, `extraOptions`, `payload`, `refundTo`, `expectedComposeValue`), `networkFee`, `nativeFee` and `totalNativeRequired` |
+| `entrypoint` | Present only when the source network uses an entrypoint contract: `contractAddress`, `depositParams` (`amountLD`, `minAmountLD`, `extraOptions`, `payload`, `refundTo`, `expectedComposeValue`, `authorizationNonce`, `authorizationDeadline`, `authorizationSignature`), `networkFee`, `nativeFee` and `totalNativeRequired`. `extraOptions`, `payload`, `authorizationNonce` and `authorizationSignature` are hex without `0x`; `authorizationDeadline` is a decimal string |
+| `authorization` | Present only for a direct deposit: the bridge's permit for this one deposit, with `nonce` (`0x` hex, the `lockId`), `deadline` (Unix time) and `signature` (`0x` hex). Pass it unchanged as the last argument of `fundsIn()`. The bridge contract refuses a deposit with another amount, sender, destination or `settlementData`, after `deadline`, or with a nonce already used |
 
 The `fundsIn` must be included in a block before `ttlSeconds` runs out. Sending the same request again for a prepared mint that is not paid yet resumes it; a retry never renews the original deadline.
 
@@ -354,6 +367,8 @@ Returns the state of a prepared mint. Poll it after the deposit is submitted. Re
 
 ```json
 {
+  "lockId": "5b1d...07c3",
+  "witnessTxId": "c2a4...9e10",
   "opId": "9f2c...e41a",
   "status": "broadcast",
   "expiresAt": "2026-10-06T12:30:00Z",
@@ -364,11 +379,14 @@ Returns the state of a prepared mint. Poll it after the deposit is submitted. Re
 | Status | Description |
 | --- | --- |
 | `awaiting_funds_in` | Waiting for the deposit. `expiresAt` is the deadline for the `fundsIn` block timestamp: a `fundsIn` included by then still moves to `funds_in_confirmed` once confirmed |
+| `funds_in_observed` | The deposit was seen and waits for finality on Arbitrum |
 | `funds_in_confirmed` | The deposit was detected and matched to the mint |
 | `bridge_signed` | The mint signer signed the mint |
 | `broadcast` | The Bitcoin transaction anchoring the mint was broadcast |
 | `completed` | The Bitcoin transaction has the required confirmations; the mint is complete |
-| `expired` | No matching deposit arrived in time |
+| `expired` | No matching deposit arrived in time, or the mint was cancelled. Do not pay it |
+| `blocked` | Screening blocked the deposit. Nothing is minted; contact Utexo with the `opId` |
+| `failed` | The deposit arrived, but the mint was not signed before its execution deadline. Nothing is minted; contact Utexo with the `opId` |
 
 `evmTxHash` is the detected deposit transaction on the EVM network. It is omitted until the deposit is detected.
 
@@ -695,9 +713,10 @@ Codes `6`, `7` and `8` come with HTTP `409` from `POST /unlock`, and a `details`
 | **RGB Invoice** | A blinded payment request string used to receive RGB assets. Contains blinded UTXO data to preserve receiver privacy. |
 | **EVM** | Ethereum Virtual Machine — the execution environment used by Arbitrum and other compatible chains. |
 | **Bridge Contract** | The EVM smart contract that locks or releases assets on the EVM side of a cross-chain transfer. |
-| **`fundsIn()`** | The method on the EVM bridge contract the sender calls to deposit assets for minting. |
+| **`fundsIn()`** | The method on the EVM bridge contract the sender calls to deposit assets for minting. Its last argument is the `authorization` returned by `POST /mint/op-id`. |
 | **OpId** | The RGB operation ID of a prepared mint, returned by `POST /mint/op-id`. |
-| **settlementData** | The ABI-encoded OpId the deposit carries to bind it to the prepared mint. |
+| **LockId** | The lock ID of a prepared mint: a hash of its OpId and the ID of its Bitcoin transaction. The deposit carries it in `settlementData` and as the nonce of its authorization. |
+| **settlementData** | The data the deposit carries to bind it to the prepared mint: the LockId, the Arbitrum block the deposit must be included before, and the flat fee type. |
 | **Burn consignment** | The RGB data that proves a burn. `POST /unlock` reads the release amount and recipient from it. |
 | **Entrypoint contract** | A per-network contract that forwards a deposit to the Arbitrum hub through LayerZero. When a route uses it, `POST /mint/op-id` returns an `entrypoint` object and the user calls that contract instead of `fundsIn()`. |
 | **UTXO** | Unspent Transaction Output — the fundamental unit of Bitcoin accounting. RGB asset state is anchored to UTXOs. |
