@@ -36,22 +36,22 @@ The Mint moves USDT in two directions: **lock and mint** (USDT0 on EVM → USDT 
   <Step title="Discover networks and tokens">
     `GET /networks` — list the connected networks and take the `id` of the source network and of the RGB network.
 
-    `GET /networks/{network-id}/supported-tokens` — take the token `id` on each side. USDT is the only token bridged today.
+    `GET /networks/{network-id}/supported-tokens` — take the source token's address and the RGB asset ID (`smartContractAddress`). USDT is the only token bridged today.
   </Step>
   <Step title="Estimate the mint">
-    `GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{tokenId}/{amount}` — the amount minted on Bitcoin for a gross deposit, and the bridge commission.
+    `GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{amount}` — the amount minted on Bitcoin for a gross deposit, and the bridge commission.
   </Step>
   <Step title="Create an RGB invoice">
-    The recipient's RGB wallet creates a blinded or witness invoice for the USDT asset.
+    The recipient's RGB wallet creates a blinded or witness invoice for the USDT asset. Estimate again with this `invoice` to get the exact amount.
   </Step>
   <Step title="Prepare the mint">
-    `POST /mint/op-id` - submit the invoice, the gross deposit, the source network, the depositor's address and the token ID. The response contains the `opId`, the `settlementData` and `authorization` to pass to the deposit, and `ttlSeconds`. If the source network uses an entrypoint contract, the response contains an `entrypoint` object instead of `authorization`.
+    `POST /mint/op-id` - submit the invoice, the gross deposit, the source network and the depositor's address. The response contains the `opId`, the `settlementData` and `authorization` to pass to the deposit, and `ttlSeconds`. If the source network uses an entrypoint contract, the response contains an `entrypoint` object instead of `authorization`.
   </Step>
   <Step title="Lock USDT0">
     Before `ttlSeconds` runs out, the user calls `fundsIn()` on the Arbitrum bridge contract from the depositor's address with `depositAmount`, passes `settlementData` verbatim as the `settlementData` argument, and passes `authorization` as the last argument. On a network that uses an entrypoint contract, the user calls that contract with the returned `depositParams` instead. This step happens **client-side**; the API does not broadcast the transaction.
   </Step>
   <Step title="Track the mint">
-    `GET /lock/{opId}/status` - poll until the status is `completed` or `expired`.
+    `GET /lock/{opId}/status` - poll until the status is `completed`, `expired` or `failed`. Contact Utexo if it is `blocked`.
   </Step>
 </Steps>
 
@@ -59,10 +59,10 @@ The Mint moves USDT in two directions: **lock and mint** (USDT0 on EVM → USDT 
 
 <Steps>
   <Step title="Estimate the release">
-    `GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{tokenId}/{amount}` — the USDT0 released for a burn of `amount`, and the bridge commission.
+    `GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{amount}` — the USDT0 released for a burn of `amount`, and the bridge commission.
   </Step>
   <Step title="Check the release capacity">
-    `GET /unlock/capacity/{srcNetworkId}/{networkId}/{tokenId}` — read `available`. A burn cannot be undone, so do not burn more than `available`.
+    `GET /unlock/capacity/{srcNetworkId}/{networkId}` — read `available`. A burn cannot be undone. A burn above `available` is held until its release fits, with no fixed time.
   </Step>
   <Step title="Burn USDT on Bitcoin">
     Burn the amount in the RGB wallet and commit the payout destination: the burn reason is the V1 burn destination hash, on every payout network, and you keep the record for `/unlock` (see [Burn destination](#burn-destination)). Then export the burn consignment from the wallet and base64-encode the raw bytes.
@@ -70,7 +70,7 @@ The Mint moves USDT in two directions: **lock and mint** (USDT0 on EVM → USDT 
   <Step title="Submit the burn consignment">
     Optionally, `POST /unlock/verify` - dry-run the checks `/unlock` makes before it claims the burn.
 
-    `POST /unlock` - send the base64-encoded consignment, plus `burnDestination` for a V1 burn. Submit it right after the burn: if the burn is not final on Bitcoin yet, the response is `confirming` and the bridge sends the release itself once it is.
+    `POST /unlock` - send the base64-encoded consignment and the `burnDestination` record. Submit it right after the burn: if the burn is not final on Bitcoin yet, the response is `confirming` and the bridge sends the release itself once it is.
   </Step>
   <Step title="Confirm the release">
     The response contains the `status`, the `evmTxHash` of the submitted release (empty while `confirming` or `held`), the `recipient` read from the burn, and the `operationId` under which the [transfer history](#transfer-history) lists the burn. The release confirms on the EVM network asynchronously.
@@ -86,11 +86,23 @@ The Mint moves USDT in two directions: **lock and mint** (USDT0 on EVM → USDT 
 Every endpoint in this reference needs one of:
 
 - **API key:** the `X-API-Key` header. Send exactly one key; two headers return `400`.
-- **Session:** the customer session cookie set by signing in to the Utexo web app. Browser requests other than `GET` also need `X-Requested-With: XMLHttpRequest` and a trusted origin.
+- **Session:** the customer session cookie set by signing in to the Utexo web app. Every session request other than `GET` must send `X-Requested-With: XMLHttpRequest`, or it returns `403`. A browser must also use a trusted origin.
 
 A missing or invalid key or session returns `401`.
 
-The API key is self-service. Sign in, complete KYC or KYB, and call `POST /users/me/api-key` from the signed-in session. The response (`201`) contains `apiKey` and `createdAt`; the raw key is returned only this once. `GET /users/me/api-key` returns only `createdAt`, and `DELETE /users/me/api-key` revokes the key. Keep the key on a trusted backend: do not embed it in a browser app or an untrusted wallet.
+The API key is self-service. Sign in, complete KYC or KYB, and create keys on the **API** page of the console, or from the signed-in session with these endpoints. An account can hold up to 10 keys.
+
+| Endpoint | Description |
+| --- | --- |
+| `POST /users/me/api-keys` | Create a named key: `{"name": "..."}`. The response (`201`) contains the raw `apiKey`, which is returned only this once |
+| `GET /users/me/api-keys` | List your keys, newest first. The raw values are not returned |
+| `DELETE /users/me/api-keys/{id}` | Revoke one key |
+
+<Warning>
+  The older `DELETE /users/me/api-key` revokes **every** key of the account. Use `DELETE /users/me/api-keys/{id}` to revoke one.
+</Warning>
+
+Keep the key on a trusted backend: do not embed it in a browser app or an untrusted wallet.
 
 ### Verification and the mint limit
 
@@ -100,24 +112,8 @@ An account without approved KYC or KYB can mint only up to a cumulative limit se
 curl -X POST https://gateway.mint.utexo.com/api/v0/mint/op-id \
   -H "X-API-Key: <API_KEY>" \
   -H "Content-Type: application/json" \
-  -d '{"networkId": 827166, "sourceNetworkId": 42161, "sourceAddress": "0x...", "tokenId": 2, "invoice": "rgb:...", "amount": 1000000}'
+  -d '{"networkId": 827166, "sourceNetworkId": 42161, "sourceAddress": "0x...", "invoice": "rgb:...", "amount": 1000000}'
 ```
-
----
-
-### Signature authentication
-
-`GET /transfers/history/{signature-hex}/{pub-key-hex}` also authenticates the wallet, on top of the API key or session. The wallet signs the fixed message `Bridge Authentication Proof` and passes the signature and its public key or address in the path:
-
-| Path segment | Description |
-| --- | --- |
-| `signature-hex` | Hex-encoded signature over `Bridge Authentication Proof`, without a `0x` prefix |
-| `pub-key-hex` | Wallet public key or address, encoded for `network-id` |
-
-Verification depends on the network type:
-
-- **EVM and Tron:** the public key is recovered from the signature, converted to an address, and compared against `pub-key-hex`.
-- **RGB:** authentication is handled inside the RGB network; no signature check happens at this layer.
 
 ---
 
@@ -135,7 +131,7 @@ Returns all connected networks. Optionally filter by token, source network, or n
 | --- | --- | --- | --- |
 | `token-id` | `integer` | No | Filter results to networks that support this token ID. Cannot be combined with `source-network-id`. |
 | `source-network-id` | `integer` | No | Return networks supported by the specified source network. Cannot be combined with `token-id`. |
-| `search` | `string` | No | Filter results by network name (partial match) |
+| `search` | `string` | No | Filter results by network name (partial match). Used only without `token-id` and `source-network-id` |
 
 **Response `200`** — Array of `Network` objects
 
@@ -150,16 +146,24 @@ Returns all connected networks. Optionally filter by token, source network, or n
     "gasLimit": 200000,
     "iconLink": "https://...",
     "active": true,
-    "explorerBaseUrl": "https://arbiscan.io"
+    "explorerBaseUrl": "https://arbiscan.io",
+    "mintPaused": false,
+    "redeemPaused": false
   }
 ]
 ```
+
+| Field | Description |
+| --- | --- |
+| `active` | `false` when the network is not in use, or when the bridge contract that settles its routes is paused in either direction |
+| `mintPaused` | `true` while no deposit is taken from this network. `POST /mint/op-id` returns `503` with code `15` |
+| `redeemPaused` | `true` while nothing is released to this network. `GET /unlock/capacity` returns `503` with code `15`. A burn made before the pause can still be submitted, and is held |
 
 ---
 
 #### `GET /networks/{network-id}/supported-tokens` — List Supported Tokens
 
-Returns a paginated list of tokens supported on a given network. If `token-id` is provided as a query parameter, returns a single `Token` object instead of a paginated response.
+Returns a paginated list of tokens supported on a given network. If a nonzero `token-id` is provided as a query parameter, returns a single `Token` object instead of a paginated response.
 
 **Path Parameters**
 
@@ -171,7 +175,7 @@ Returns a paginated list of tokens supported on a given network. If `token-id` i
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `token-id` | `integer` | No | If set, returns a single `Token` object instead of a paginated list |
+| `token-id` | `integer` | No | If nonzero, returns a single `Token` object instead of a paginated list |
 | `search` | `string` | No | Filter tokens by name or symbol |
 | `limit` | `integer` | No | Number of results per page |
 | `page` | `integer` | No | Page number (1-indexed) |
@@ -211,9 +215,9 @@ Balance as a human-readable decimal string in token units (e.g., `"100.50"`).
 
 ### Mint and burn
 
-#### `GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{tokenId}/{amount}` — Estimate a Mint or Burn
+#### `GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{amount}` — Estimate a Mint or Burn
 
-Quotes what a mint or a burn receives and what the bridge charges. The direction follows from which side is the RGB network. Requires authentication.
+Quotes what a mint or a burn receives and what the bridge charges. The direction follows from which side is the RGB network. The bridge takes the token from the EVM side; the older path with a `{tokenId}` segment before `{amount}` still works, and that token is ignored. Requires authentication.
 
 **Path Parameters**
 
@@ -221,7 +225,6 @@ Quotes what a mint or a burn receives and what the bridge charges. The direction
 | --- | --- | --- |
 | `senderNetworkId` | `integer` | Network the funds leave: the EVM network for a mint, the RGB network for a burn |
 | `recipientNetworkId` | `integer` | Network the funds arrive on |
-| `tokenId` | `integer` | Token ID on the EVM network |
 | `amount` | `integer` | Gross amount in base units: the deposit for a mint, the burned amount for a burn |
 
 **Query Parameters**
@@ -230,7 +233,7 @@ Quotes what a mint or a burn receives and what the bridge charges. The direction
 | --- | --- | --- | --- |
 | `senderAddress` | `string` | Conditional | Depositor address. Required for a mint from an entrypoint network, and with an `opId`. On a direct mint it adds the depositor's gas (`networkFee`) |
 | `opId` | `string` | No | An unpaid mint you already prepared (64 hex characters). Rechecks its fees without counting its reservation twice. It must belong to you and match the route, token, depositor and exact gross amount. The quote uses the flat fee of the mint's own invoice |
-| `invoice` | `string` | No | RGB invoice of a mint. A witness invoice is quoted with the route's witness fee as `baseFee`; without an invoice, or with one the bridge cannot read, the quote uses the base fee. A witness invoice on a route without a witness fee returns `400` |
+| `invoice` | `string` | No | RGB invoice of a mint, URL-encoded. A blinded invoice is quoted with the route's base fee, a witness invoice with its witness fee. Without an invoice, or with one the bridge cannot read, the quote uses the **witness fee**, or the base fee on a route that has no witness fee. A witness invoice on such a route returns `400`. Ignored for a burn and when `opId` is set |
 
 **Response `200`**
 
@@ -258,15 +261,16 @@ All amounts are decimal strings in base units. `amount = receiveAmount + totalTo
 | `totalTokenCommission` | The whole bridge commission in the token: `percentFee` plus `baseFee` |
 | `totalTokenFee` | Everything kept from `amount` in the token: `totalTokenCommission` plus `oftFee`. Equals `totalTokenCommission` on a direct route |
 | `percentFee` | Percentage part of the commission |
-| `baseFee` | Flat part of the commission |
+| `baseFee` | Flat part of the commission: the route's base fee, or its witness fee for a mint quoted for a witness invoice or without an invoice |
 | `minAmount` | The bridge contract's floor for the route: `minFundsInAmount` for a mint, `minFundsOutAmount` for a burn. Read live |
 | `oftFee` | What the USDT0 OFT keeps on a LayerZero leg, in token base units. Omitted on a direct route |
 | `lzNativeFee` | LayerZero messaging fee in the paying chain's native base units: paid by the depositor on a mint, by the bridge on a burn. Never deducted. Omitted on a direct route |
-| `networkFee` | The depositor's gas for a mint, in native base units, including `approveNetworkFee`. Omitted on a burn and when it cannot be measured |
+| `networkFee` | The depositor's gas for a mint, in native base units, including `approveNetworkFee`. Omitted on a burn, and on a direct route when it cannot be measured |
+| `networkFeeFallback` | `true` when the deposit's part of `networkFee` is a configured value instead of a measurement, for example on Tron before the token approval. Show it as approximate, and quote again after the approval. Omitted otherwise |
 | `approveNetworkFee` | The part of `networkFee` that pays a token approval still needed. Omitted when the allowance covers the amount |
 | `networkFeeInToken` | `networkFee` valued in the token. Omitted on a burn or when the rate is unavailable |
 | `lzNativeFeeInToken` | `lzNativeFee` valued in the token, for a mint. Omitted on a direct route, on a burn, or when the rate is unavailable |
-| `transactionCost` | Everything the user pays, in token base units: `totalTokenFee` plus the `InToken` values that are present |
+| `transactionCost` | Everything the user pays, in token base units: `totalTokenFee` plus the `InToken` values that are present. On a mint, a native fee without its `InToken` value is not in this total: show it as unknown |
 | `estimatedDeliverySeconds` | Median delivery time of the route's latest completed transfers (last 14 days). Omitted while fewer than 3 have completed |
 | `estimatedDeliverySecondsP90` | 90th percentile of the same transfers |
 
@@ -274,7 +278,7 @@ All amounts are decimal strings in base units. `amount = receiveAmount + totalTo
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Invalid IDs or amount, a network pair that is not a mint or a burn, an unsupported token, a missing `senderAddress` on an entrypoint mint, or a malformed or mismatched `opId`. An amount below the route's floor returns code `2` with `details` (`amount`, `minAmount`) |
+| `400` | Invalid IDs or amount, a network pair that is not a mint or a burn, a token the bridge does not carry, a missing `senderAddress` on an entrypoint mint, or a malformed or mismatched `opId`. An amount below the route's floor returns code `2` with `details` (`amount`, `minAmount`) |
 | `401` | The API key or session is missing or invalid |
 | `403` | Code `9`: for a mint, KYC or KYB is required because the cumulative mint limit would be exceeded |
 | `404` | The RGB network is not served |
@@ -294,7 +298,6 @@ Prepares the RGB side of a lock-and-mint transfer and returns the data the depos
   "networkId": 827166,
   "sourceNetworkId": 42161,
   "sourceAddress": "0x...",
-  "tokenId": 2,
   "invoice": "rgb:...",
   "amount": 1000000
 }
@@ -305,9 +308,8 @@ Prepares the RGB side of a lock-and-mint transfer and returns the data the depos
 | `networkId` | `integer` | Yes | RGB network ID (not the EVM source chain) |
 | `sourceNetworkId` | `integer` | Yes | EVM network the deposit is sent from |
 | `sourceAddress` | `string` | Yes | Address that sends the deposit, in the format of the source network. The bridge's permit names it, so the deposit must come from this address |
-| `tokenId` | `integer` | Yes | Token ID of the deposited token on the source network |
 | `assetId` | `string` | No | RGB asset ID. Omit to use the standard USDT asset |
-| `invoice` | `string` | Yes | Invoice created by the recipient's RGB wallet |
+| `invoice` | `string` | Yes | Blinded or witness invoice created by the recipient's RGB wallet, for one mint only. By default it must have 12 hours to 30 days left before it expires, and it must name an RGB proxy the bridge supports |
 | `amount` | `integer` | Yes | Gross deposit in token base units. For a 6-decimal token, `1000000` is 1 USDT. The bridge takes its commission from it and mints the rest |
 
 **Response `200`**
@@ -332,16 +334,16 @@ Prepares the RGB side of a lock-and-mint transfer and returns the data the depos
 | Field | Description |
 | --- | --- |
 | `lockId` | Lock ID of the mint, hex: a hash of `opId` and `witnessTxId`. `settlementData` carries it, and it is the nonce of `authorization` |
-| `witnessTxId` | ID of the Bitcoin transaction that will anchor the mint |
+| `witnessTxId` | ID of the Bitcoin transaction that will anchor the mint. The transaction cannot change after the lock |
 | `opId` | RGB operation ID of the mint. Use it to track the mint |
 | `ttlSeconds` | Time available to submit the matching deposit |
 | `settlementData` | `0x` hex of `abi.encode(uint256 lockId, uint64 beforeBlock)` followed by one flat fee type byte: `0` for a blinded invoice, `1` for a witness invoice. `beforeBlock` is the Arbitrum block that the deposit must be included before. Pass it verbatim as the `settlementData` argument of `fundsIn()` |
 | `depositAmount` | Gross deposit in base units: the amount `fundsIn()` transfers |
 | `mintAmount` | Amount minted on Bitcoin, in base units: the deposit less the bridge commission |
-| `entrypoint` | Present only when the source network uses an entrypoint contract: `contractAddress`, `depositParams` (`amountLD`, `minAmountLD`, `extraOptions`, `payload`, `refundTo`, `expectedComposeValue`, `authorizationNonce`, `authorizationDeadline`, `authorizationSignature`), `networkFee`, `nativeFee` and `totalNativeRequired`. `extraOptions`, `payload`, `authorizationNonce` and `authorizationSignature` are hex without `0x`; `authorizationDeadline` is a decimal string |
+| `entrypoint` | Present only when the source network uses an entrypoint contract: `contractAddress`, `depositParams` (`amountLD`, `minAmountLD`, `extraOptions`, `payload`, `refundTo`, `expectedComposeValue`, `authorizationNonce`, `authorizationDeadline`, `authorizationSignature`), `networkFee`, `networkFeeLimit`, `nativeFee` (the transaction value) and `totalNativeRequired` (the native balance needed). On Tron, use `networkFeeLimit` as the transaction's fee limit. It is absent on EVM networks, and on Tron when the fee was not measured; do not use `networkFee` instead. `extraOptions`, `payload`, `authorizationNonce` and `authorizationSignature` are hex without `0x`; `authorizationDeadline` is a decimal string |
 | `authorization` | Present only for a direct deposit: the bridge's permit for this one deposit, with `nonce` (`0x` hex, the `lockId`), `deadline` (Unix time) and `signature` (`0x` hex). Pass it unchanged as the last argument of `fundsIn()`. The bridge contract refuses a deposit with another amount, sender, destination or `settlementData`, after `deadline`, or with a nonce already used |
 
-The `fundsIn` must be included in a block before `ttlSeconds` runs out. Sending the same request again for a prepared mint that is not paid yet resumes it; a retry never renews the original deadline.
+On Arbitrum, the `fundsIn` must be included in a block before `ttlSeconds` runs out, or it reverts. From an entrypoint network, `ttlSeconds` is a lower bound: the deposit counts if it reaches the bridge before `beforeBlock`. Do not pay a second time while a deposit is in flight. Sending the same request again for a prepared mint that is not paid yet resumes it; a retry never renews the original deadline.
 
 **Error Responses**
 
@@ -354,7 +356,7 @@ The `fundsIn` must be included in a block before `ttlSeconds` runs out. Sending 
 | `429` | Rate limit exceeded |
 | `500` | Mint preparation failed inside the bridge or RGB connector |
 | `501` | The connector does not support mint preparation |
-| `503` | The connector is unavailable, the commission cannot be priced or is in the native token, or another mint on the wallet is not broadcast yet. Code `11`: the mint wallet has no bridge right to spare; retry the same request later |
+| `503` | The connector is unavailable, the commission cannot be priced or is in the native token, or another mint on the wallet is not broadcast yet. Also returned when an input of the mint is not confirmed yet: retry the same request after the next block, unless the error says that the prepared mint is cancelled, which needs a new invoice. Code `11`: the mint wallet has no bridge right to spare; retry the same request later. Code `15`: the bridge contract takes no deposit while it is paused; retry after the pause |
 
 ---
 
@@ -377,31 +379,30 @@ Returns the state of a prepared mint. Poll it after the deposit is submitted. Re
 
 | Status | Description |
 | --- | --- |
-| `awaiting_funds_in` | Waiting for the deposit. `expiresAt` is the deadline for the `fundsIn` block timestamp: a `fundsIn` included by then still moves to `funds_in_confirmed` once confirmed |
+| `awaiting_funds_in` | Waiting for the deposit. On Arbitrum, `expiresAt` is the deadline for the `fundsIn` block timestamp. From an entrypoint network it is a lower bound: a deposit in flight that reaches Arbitrum before `beforeBlock` still counts after it |
 | `funds_in_observed` | The deposit was seen and waits for finality on Arbitrum |
 | `funds_in_confirmed` | The deposit was detected and matched to the mint |
 | `bridge_signed` | The mint signer signed the mint |
 | `broadcast` | The Bitcoin transaction anchoring the mint was broadcast |
 | `completed` | The Bitcoin transaction has the required confirmations; the mint is complete |
-| `expired` | No matching deposit arrived in time, or the mint was cancelled. Do not pay it |
+| `expired` | No matching deposit arrived in time, or the mint was cancelled. Do not pay it. If you already sent a deposit from an entrypoint network, do not pay again: the status can still change to `funds_in_observed` when it arrives |
 | `blocked` | Screening blocked the deposit. Nothing is minted; contact Utexo with the `opId` |
-| `failed` | The deposit arrived, but the mint was not signed before its execution deadline. Nothing is minted; contact Utexo with the `opId` |
+| `failed` | The deposit arrived too late, or the mint was not signed before its execution deadline. Nothing is minted, and no refund is automatic; contact Utexo with the `opId` |
 
-`evmTxHash` is the detected deposit transaction on the EVM network. It is omitted until the deposit is detected.
+`evmTxHash` is the detected deposit transaction on the EVM network. It is omitted until the deposit is detected. Accept it with or without the `0x` prefix.
 
 ---
 
-#### `GET /unlock/capacity/{srcNetworkId}/{networkId}/{tokenId}` — Get Release Capacity
+#### `GET /unlock/capacity/{srcNetworkId}/{networkId}` — Get Release Capacity
 
-Returns how much can be released right now for a burn. Call it before you burn. Requires authentication.
+Returns how much can be released right now for a burn. Call it before you burn. A `503` with code `15` means that releases to this network are paused: do not burn. The older path with a trailing `{tokenId}` still works, and that token is ignored. Requires authentication.
 
 **Path Parameters**
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `srcNetworkId` | `integer` | RGB network where the USDT is burned |
-| `networkId` | `integer` | EVM network where USDT0 is released |
-| `tokenId` | `integer` | Token ID on the EVM network |
+| `networkId` | `integer` | Network the release goes to |
 
 **Response `200`**
 
@@ -409,7 +410,6 @@ Returns how much can be released right now for a burn. Call it before you burn. 
 {
   "srcNetworkId": 827166,
   "networkId": 42161,
-  "tokenId": 2,
   "poolBalance": "1354199",
   "pendingReleases": "0",
   "availableOutflow": "135419",
@@ -420,9 +420,9 @@ Returns how much can be released right now for a burn. Call it before you burn. 
 | Field | Description |
 | --- | --- |
 | `poolBalance` | USDT0 locked in the bridge, in base units |
-| `pendingReleases` | Amount reserved by releases still in progress, burns accepted as `confirming` included |
+| `pendingReleases` | Amount reserved by releases still in progress, burns accepted as `confirming` included. Held burns are not included |
 | `availableOutflow` | Remaining outflow allowance; omitted when no limit applies |
-| `available` | Maximum amount that can be burned and released now |
+| `available` | Maximum amount that can be burned and released now. A larger burn is accepted and held until its release fits |
 
 ---
 
@@ -430,7 +430,7 @@ Returns how much can be released right now for a burn. Call it before you burn. 
 
 Validates a burn consignment, gets the release signatures and submits the EVM release. The amount and the payout destination are read from the burn itself; the request cannot change them. Requires authentication. Burns do not count against the mint limit.
 
-Submit right after the burn. The signer enclaves require 6 Bitcoin confirmations of the burn before they sign; if the burn is not final yet, the bridge accepts it as `confirming` and sends the release itself once it is.
+Submit right after the burn. The release waits for 6 Bitcoin confirmations of the burn; if the burn is not final yet, the bridge accepts it as `confirming` and sends the release itself once it is.
 
 **Request Body**
 
@@ -439,7 +439,6 @@ Submit right after the burn. The signer enclaves require 6 Bitcoin confirmations
   "consignment": "<base64-encoded burn consignment>",
   "srcNetworkId": 827166,
   "destinationNetworkId": 137,
-  "tokenId": 5,
   "burnDestination": {
     "version": 1,
     "destinationChainId": 137,
@@ -454,7 +453,6 @@ Submit right after the burn. The signer enclaves require 6 Bitcoin confirmations
 | `consignment` | `string` | Yes | Complete burn consignment, standard base64 |
 | `destinationNetworkId` | `integer` | Yes | Network of the release |
 | `srcNetworkId` | `integer` | No | RGB network of the burn. Optional when the bridge serves one RGB network |
-| `tokenId` | `integer` | Conditional | Payout token ID. Required for a destination reached through USDT0 / LayerZero |
 | `maxFeeRate` | `string` | No | Cap on the EVM gas price in wei. Omitted or `"0"` leaves the cap to the bridge |
 | `burnDestination` | `object` | Yes | The V1 burn destination record whose hash the burn commits. See [Burn destination](#burn-destination) |
 
@@ -479,17 +477,17 @@ Submit right after the burn. The signer enclaves require 6 Bitcoin confirmations
 | `operationId` | keccak256 of the consignment, hex. The [transfer history](#transfer-history) lists the burn under it |
 | `holdReason` | Why a `held` burn waits; omitted otherwise. `outflow_limit`: the release does not fit the outflow allowance or the liquidity now. `above_max_release`: the amount is larger than a single release can be at the current liquidity. `consignment_too_costly`: the signers did not validate the consignment in time |
 
-A burn shows as `FAILED` in the history, and can be unlocked again, when no release goes out within 24 hours, or when the bridge's Bitcoin indexer still does not know its transaction an hour after the unlock (for example, a burn transaction that was never broadcast, replaced or dropped). The time a burn is held does not count.
+A burn shows as `FAILED` in the history, and can be unlocked again, when no release goes out within 24 hours, for example because its Bitcoin transaction was never broadcast, or was replaced or dropped. Depending on the deployment, a burn whose transaction stays unknown to the bridge can fail earlier, after about an hour. The time a burn is held does not count.
 
 **Error Responses**
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Invalid input; an unknown `tokenId`, or none for a LayerZero destination; a consignment that is not a burn, or a burn without a burn reason; a `burnDestination` that is missing, malformed, does not hash to the burn reason, or is for another destination; or an asset the bridge does not release |
+| `400` | Invalid input; a consignment that is not a burn, or a burn without a burn reason; a `burnDestination` that is missing, malformed, does not hash to the burn reason, or is for another destination; or an asset the bridge does not release |
 | `401` | The API key or session is missing or invalid |
 | `403` | Screening refused the payout address. Do not retry |
-| `404` | Unknown `destinationNetworkId` or `srcNetworkId` |
-| `409` | The burn was already released or is being released (`confirming` and `held` included). Codes `6`, `7`, `8`: the bridge could not keep the burn waiting for Bitcoin finality; nothing was sent, retry the same request later |
+| `404` | Unknown `destinationNetworkId` or `srcNetworkId`, or the burn cites a mint this bridge never prepared |
+| `409` | The burn was already released or is being released (`confirming` and `held` included), or it cites a mint whose deposit is not complete yet. Codes `6`, `7`, `8`: the bridge could not keep the burn waiting for Bitcoin finality; nothing was sent, retry the same request later |
 | `409` | Code `14`: the signers' Bitcoin headers are behind a block the release needs, and the bridge could not keep the burn waiting. Nothing was sent; retry the same request later |
 | `422` | Code `10`: the asset's reject list rejects a coin the burn descends from. Do not retry |
 | `422` | Code `13`: the signers did not validate the consignment in time, and the bridge could not hold the burn. Nothing was sent and the burn stays redeemable; do not retry at once |
@@ -499,7 +497,7 @@ A burn shows as `FAILED` in the history, and can be unlocked again, when no rele
 
 #### Burn destination
 
-A burn commits its payout target in the 32-byte burn reason: `hash_v1` of a V1 burn destination record. The bridge releases it with a direct `fundsOut` on Arbitrum (`dstEid` `0`) or with `lzFundsOut` to a LayerZero endpoint. Send the record as `burnDestination`.
+A burn commits its payout target in the 32-byte burn reason: `hash_v1` of a V1 burn destination record. The bridge releases it with a direct `fundsOut` on Arbitrum (`dstEid` `0`) or with `lzFundsOutCall` on `MultisigProxy` to a LayerZero endpoint. Send the record as `burnDestination`.
 
 <Warning>
   Keep the V1 record: a burn cannot be released without it.
@@ -534,7 +532,7 @@ See [Mint and Burn Integration](/mint/mint-burn-integration#choose-the-burn-dest
 
 #### `POST /unlock/verify` - Check a Burn Before Unlocking
 
-Takes the same body as `POST /unlock` and runs the checks `POST /unlock` makes before it claims the burn: the consignment is a burn, the asset is the bridged RGB asset, the burn reason is the hash of the `burnDestination` sent for this destination, and screening accepts the payout address. It does not refuse a burn for outflow capacity: `holdReason` reports a burn that does not fit the current limits. Nothing is claimed, signed or sent, so it can be repeated. It does not check Bitcoin finality, the deposits behind the cited mints, or the reject list. Requires authentication.
+Takes the same body as `POST /unlock` and runs the checks `POST /unlock` makes before it claims the burn: the consignment is a burn, the asset is the bridged RGB asset, the burn reason is the hash of the `burnDestination` sent for this destination, and screening accepts the payout address. The bridge also validates the consignment against its Bitcoin indexer, the lock chain and the asset's reject list. It does not refuse a burn for outflow capacity: `holdReason` reports a burn that does not fit the current limits. Nothing is claimed, signed or sent, so it can be repeated. It does not check Bitcoin finality, and the signers repeat their own checks of the cited deposits and the reject list during `POST /unlock`. Requires authentication.
 
 **Response `200`**
 
@@ -557,24 +555,22 @@ Takes the same body as `POST /unlock` and runs the checks `POST /unlock` makes b
 | `burnTxid` | Bitcoin transaction anchoring the burn |
 | `holdReason` | Why `POST /unlock` would hold the release now: `outflow_limit` or `above_max_release`. Omitted when the amount fits the current limits |
 
-Errors are as for `POST /unlock`: `400`, `401`, `403` (screening refused the payout address), `404`, `409` (already redeemed or being redeemed), `429`, `500`.
+Errors are as for `POST /unlock`: `400`, `401`, `403` (screening refused the payout address), `404`, `409` (already redeemed or being redeemed), `422` with code `10` (the reject list blocks the burn), `429`, `500`.
 
 ---
 
 ### Transfer history
 
-#### `GET /transfers/history/{signature-hex}/{pub-key-hex}` — Get Wallet History
+#### `GET /transfers/history` — Get Account History
 
-Returns a page of the wallet's mints and burns, newest first. A mint is listed under the wallet that deposited it, a burn under the wallet it paid out to. Requires an API key or session, and the wallet proves ownership with a [signature](#signature-authentication).
+Returns a page of the mints and burns of your account, from every wallet and network it used, newest first. Mints and burns made before the account was linked to them are not listed. Requires an API key or session; no wallet signature is needed.
 
 **Query Parameters**
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `offset` | `integer` | Yes | Number of records to skip |
-| `limit` | `integer` | Yes | Maximum number of records to return (must be \> 0) |
-| `network-id` | `integer` | Yes | Network the wallet address belongs to |
-| `address` | `string` | No | Address filter, encoded for the network the public key belongs to |
+| `limit` | `integer` | Yes | Maximum number of records to return, from 1 to 100 |
 
 **Response `200`**
 
@@ -609,11 +605,11 @@ Returns a page of the wallet's mints and burns, newest first. A mint is listed u
 | `status` | See the status values below |
 | `operationId` | The mint's `opId`, or the burn's `operationId` from `POST /unlock` |
 | `holdReason` | Why a `HELD` burn waits: a reason of `POST /unlock`, or `reject_list` when the signers refuse the burn because of the asset's reject list. Omitted otherwise |
-| `senderAmount`, `recipientAmount`, `commission` | Decimal token amounts, already scaled by the token's decimals |
-| `commissionKind` | Burns only: where `commission` comes from. `actual`: what the release kept. `estimated`: the commission quoted when the burn was submitted, shown until the release pays. `unknown`: `commission` is omitted and `recipientAmount` is the burned amount |
+| `senderAmount`, `recipientAmount`, `commission` | Decimal token amounts, already scaled by the token's decimals. `commission` is the bridge commission only, without Bitcoin fees, gas or OFT fees |
+| `commissionKind` | Burns only: where `commission` comes from. `actual`: what the release kept. `estimated`: the commission quoted when the burn was submitted, shown until the release pays. `unknown`: `commission` is omitted and `recipientAmount` is the burned amount. Use only `actual` for accounting |
 | `senderToken`, `recipientToken` | Token `id`, `shortName`, `longName` and `iconLink` on each side |
 | `sender`, `recipient` | `networkId`, `networkName`, `displayName` and `address` of each side |
-| `sourceTxHash` | Source transaction, encoded for the sender network. Omitted until known |
+| `sourceTxHash` | Source transaction, encoded for the sender network. Omitted until known. For an entrypoint mint it appears before the deposit is confirmed, and a reorg can change or remove it: track the mint by `operationId` |
 | `bridgeInTxHash`, `bridgeInNetworkId` | Deposit received by the bridge and its network, for example Arbitrum for an entrypoint mint. Omitted until known |
 | `bridgeOutTxHash`, `bridgeOutNetworkId` | Release sent by the bridge and its network, for example Arbitrum for a LayerZero burn. Omitted until known |
 | `destinationTxHash` | Final delivery on the recipient network. Omitted until known |
@@ -631,7 +627,7 @@ Returns a page of the wallet's mints and burns, newest first. A mint is listed u
 | `DEST_OUT` | The destination transaction is out |
 | `SETTLED` | Paid |
 | `HELD` | A burn was accepted, but its release cannot go out now; `holdReason` says why. The bridge sends it once it can |
-| `FAILED` | Failed. A mint is `FAILED` when a deposit arrived but nothing was minted for it, for example a late deposit or a mint not signed before its execution deadline. A burn is `FAILED` when no release went out within 24 hours of the unlock (or of the end of its hold), or when its Bitcoin transaction was still unknown to the bridge an hour after the unlock; it can be unlocked again |
+| `FAILED` | Failed. A mint is `FAILED` when a deposit arrived but nothing was minted for it, for example a late deposit or a mint not signed before its execution deadline. A burn is `FAILED` when no release went out within 24 hours of the unlock (or of the end of its hold), or, depending on the deployment, when its Bitcoin transaction stayed unknown to the bridge for about an hour; it can be unlocked again. A release that a reorg took out is sent again by the bridge |
 | `BLOCKED` | Screening blocked the deposit of a mint. Nothing is minted |
 | `EXPIRED` | A prepared mint expired without a deposit |
 
@@ -639,8 +635,8 @@ Returns a page of the wallet's mints and burns, newest first. A mint is listed u
 
 | Status | Meaning |
 | --- | --- |
-| `400` | Invalid signature or public key encoding, or invalid query parameters |
-| `401` | The API key or session is missing or invalid, or the signature is invalid |
+| `400` | Invalid query parameters, including a `limit` outside 1 to 100 |
+| `401` | The API key or session is missing or invalid |
 | `500` | Internal error |
 
 <Info>
@@ -677,9 +673,10 @@ All endpoints return a consistent error envelope on failure.
 | `12` | The prepared mint is no longer payable (HTTP `409` from the estimate with `opId`). Do not pay it |
 | `13` | The signers did not validate the burn consignment in time, and the bridge could not hold the burn (HTTP `422` from `POST /unlock`). Do not retry at once |
 | `14` | Release wait: the signers' Bitcoin headers are behind a block the release needs |
+| `15` | The bridge contract is paused in the route's direction (HTTP `503` from `POST /mint/op-id` and `GET /unlock/capacity`). Retry after the pause |
 | `65535` | Other / unclassified error |
 
-Codes `6`, `7`, `8` and `14` come with HTTP `409` from `POST /unlock`, and a `details` object with the numbers behind the wait (for example `confirmations` and `requiredConfirmations` for code `7`, or `requiredHeight` and `signerHeight` for code `14`). A burn waiting for finality is normally accepted as `confirming` instead, so these codes are returned only when the bridge could not keep it waiting. Nothing is sent to the EVM network, and the burn stays redeemable. Authentication errors may omit `code`.
+Codes `6`, `7`, `8` and `14` come with HTTP `409` from `POST /unlock`, and usually a `details` object with the numbers behind the wait (for example `confirmations` and `requiredConfirmations` for code `7`, or `requiredHeight` and `signerHeight` for code `14`). `details` is omitted when the numbers are not known. A burn waiting for finality is normally accepted as `confirming` instead, so these codes are returned only when the bridge could not keep it waiting. Nothing is sent to the EVM network, and the burn stays redeemable. Authentication errors may omit `code`.
 
 ---
 
@@ -697,7 +694,9 @@ Codes `6`, `7`, `8` and `14` come with HTTP `409` from `POST /unlock`, and a `de
   "gasLimit": 200000,
   "iconLink": "https://...",
   "active": true,
-  "explorerBaseUrl": "https://arbiscan.io"
+  "explorerBaseUrl": "https://arbiscan.io",
+  "mintPaused": false,
+  "redeemPaused": false
 }
 ```
 

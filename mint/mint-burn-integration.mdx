@@ -36,7 +36,7 @@ The bridge holds its mint and burn liquidity on **Arbitrum One**. A mint from Ar
 | Tron | `728126428` | Mint source and burn destination | Utexo entrypoint (mint); USDT0 / LayerZero release (burn) |
 
 <Note>
-  The network IDs above are part of the bridge API contract. Contract addresses, token IDs, and operational availability are deployment-specific; obtain those values from `GET /networks` and `GET /networks/{networkId}/supported-tokens` in the target environment.
+  The network IDs above are part of the bridge API contract. Contract addresses, asset IDs, and operational availability are deployment-specific; obtain those values from `GET /networks` and `GET /networks/{networkId}/supported-tokens` in the target environment.
 </Note>
 
 <Info>
@@ -49,11 +49,11 @@ The bridge holds its mint and burn liquidity on **Arbitrum One**. A mint from Ar
 
 You need:
 
-- **An API key.** Every endpoint in this guide, including `GET /networks`, the estimate, and the capacity endpoint, requires the `X-API-Key` header (or a signed-in session cookie). A missing or invalid key returns `401`. Generate the key yourself, from a signed-in session, with `POST /users/me/api-key` after your account has passed KYC or KYB. The raw key (`apiKey`) is returned only once, when it is created. `GET` on the same path returns only its creation time, and `DELETE` revokes it. Keep the key on your backend. Do not put it in a browser app or a wallet you do not control.
+- **An API key.** Every endpoint in this guide, including `GET /networks`, the estimate, and the capacity endpoint, requires the `X-API-Key` header (or a signed-in session cookie). A missing or invalid key returns `401`. Create it on the **API** page of your account, or with `POST /users/me/api-keys` from a signed-in session, after your account has passed KYC or KYB. The raw key is shown only once, when it is created. An account can hold up to 10 named keys and revoke each one on its own; see [Authentication](/product-suite/mint-api-reference#api-key-or-session). Keep the key on your backend. Do not put it in a browser app or a wallet you do not control.
 - **Verification for larger mints.** An account that has not completed KYC or KYB can mint only up to a cumulative limit set by Utexo: the new gross deposit plus its completed and active mint deposits must stay within it. Above the limit, the estimate and `POST /mint/op-id` return `403` with code `9`. Burns do not count against this limit.
 - **An account on the source network** with the supported USDT or USDT0 token and native currency for gas or fees. A direct Arbitrum mint also requires ETH. Ethereum, Polygon PoS, Plasma, and Tron use a Utexo entrypoint contract; see [Deposit from another network](#deposit-from-another-network).
 - **An RGB wallet that supports the BFA asset schema.** See [RGB wallet requirements](#rgb-wallet-requirements).
-- **Bitcoin for wallet operations.** The receiving wallet needs confirmed sats to create RGB-colorable UTXOs. A burn also needs an empty colorable UTXO and enough sats for its Bitcoin transaction fee.
+- **Bitcoin for wallet operations.** To receive with a blinded invoice, the wallet needs confirmed sats to create RGB-colorable UTXOs. A witness invoice does not need them. A burn needs an empty colorable UTXO and enough sats for its Bitcoin transaction fee.
 
 All API and wallet amounts in this guide are integers in token base units. USDT and USDT0 have 6 decimals, so `1000000` is 1 USDT.
 
@@ -72,19 +72,20 @@ From the responses, take:
 | RGB network ID | Utexo protocol network ID (`827166`) | `networkId` of `/mint/op-id`, `recipientNetworkId` of the mint estimate, `srcNetworkId` of `/unlock` |
 | EVM network ID | `GET /networks`, for example `ARBITRUM-ONE` (`42161`) | `sourceNetworkId` of `/mint/op-id`, `destinationNetworkId` of `/unlock` |
 | Bridge contract | `bridgeContract` of the Arbitrum network | The `fundsIn` call and token approval |
-| Source token ID and address | `GET /networks/{sourceNetworkId}/supported-tokens`, USDT | `tokenId` of mint and estimate requests; source token approval |
-| Arbitrum token ID and address | `GET /networks/42161/supported-tokens`, USDT or USDT0 | `tokenId` of unlock and capacity requests for a release to Arbitrum; direct Arbitrum approval |
-| Destination token ID | `GET /networks/{destinationNetworkId}/supported-tokens`, USDT | `tokenId` of unlock, capacity and estimate requests for a release to another network |
+| Source token address | `smartContractAddress` of USDT or USDT0 in `GET /networks/{sourceNetworkId}/supported-tokens` | Source token approval |
+| Route availability | `active`, `mintPaused` and `redeemPaused` in `GET /networks` | Do not prepare a mint while `mintPaused` is true, or burn while `redeemPaused` is true |
 | RGB asset ID | `smartContractAddress` of USDT on the Utexo RGB network | The RGB invoice and burn |
 
-Use the protocol network IDs listed above. Discover contract addresses, token IDs, asset IDs, and active route configuration from the environment you are integrating with.
+Use the protocol network IDs listed above. Discover contract addresses, asset IDs, and active route configuration from the environment you are integrating with.
+
+Mint, burn, estimate and capacity requests do not need a token ID: the bridge takes the token from the network. Older paths with a `{tokenId}` segment, and requests with a `tokenId` field, still work, but the token they name is ignored.
 
 ## Estimate the result
 
 Call the estimate endpoint (API key required) before either a mint or a burn:
 
 ```text
-GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{tokenId}/{amount}
+GET /mint-burn/estimate/{senderNetworkId}/{recipientNetworkId}/{amount}
 ```
 
 `amount` is always the **gross input** in base units:
@@ -131,24 +132,25 @@ amount               = receiveAmount + totalTokenFee
 | `minAmount` | The bridge contract's floor for the route: `minFundsInAmount` for a mint, `minFundsOutAmount` for a burn. Read live, so it can change |
 | `oftFee` | What the USDT0 OFT keeps on a LayerZero leg, in token base units. Omitted on a direct route |
 | `lzNativeFee` | LayerZero messaging fee in the paying chain's native base units. The depositor pays it on a mint, the bridge pays it on a burn. Never deducted from `receiveAmount`. Omitted on a direct route |
-| `networkFee` | The depositor's gas for a mint, in the source chain's native base units, including `approveNetworkFee`. Omitted on a burn |
+| `networkFee` | The depositor's gas for a mint, in the source chain's native base units, including `approveNetworkFee`. Omitted on a burn, and on a direct route when it cannot be measured, for example when the sender holds less than the amount |
+| `networkFeeFallback` | `true` when the deposit's part of `networkFee` is a configured value instead of a measurement, for example on Tron before the token approval. Show it as approximate, and quote again after the approval confirms. Omitted otherwise |
 | `approveNetworkFee` | The part of `networkFee` that pays a token approval still needed. Omitted when the allowance already covers the amount |
 | `networkFeeInToken`, `lzNativeFeeInToken` | The native fees valued in the token at the market rate. Omitted when not applicable or when the rate is unavailable |
-| `transactionCost` | Everything the user pays, in token base units: `totalTokenFee` plus the `InToken` values that are present |
+| `transactionCost` | Everything the user pays, in token base units: `totalTokenFee` plus the `InToken` values that are present. On a mint, a native fee without its `InToken` value is not in this total: show it as unknown |
 | `estimatedDeliverySeconds`, `estimatedDeliverySecondsP90` | Median and 90th percentile delivery time of the route's recent completed transfers. Omitted while too few have completed |
 
 An `amount` below `minAmount` returns `400` with code `2` and `details: {"amount": "...", "minAmount": "..."}`.
 
 The fee schedule is deployment-specific; the numbers in this section are illustrative. The way the quote is calculated depends on whether Arbitrum or an entrypoint-based network is the mint source.
 
-The flat part of a mint's commission (`baseFee`) depends on the invoice: a mint to a witness invoice pays the route's witness fee instead of the base fee. Add `invoice={invoice}` to the query to quote a mint to that invoice. Without it, or with an invoice the bridge cannot read, the estimate quotes the base fee.
+The flat part of a mint's commission (`baseFee`) depends on the invoice: a mint to a witness invoice pays the route's witness fee instead of the base fee. Add `invoice={invoice}`, URL-encoded, to the query to quote a mint to that invoice. Without it, or with an invoice the bridge cannot read, the estimate quotes the **witness fee**, or the base fee on a route that has no witness fee. A first quote without an invoice can therefore differ from the amount minted to a blinded invoice. Quote again with the invoice before you prepare the mint.
 
 ### Direct mint estimate from Arbitrum
 
 For Arbitrum One, the gross `amount` is deposited directly into the bridge contract. Quote a gross deposit of 1 USDT or USDT0 like this:
 
 ```bash
-curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/42161/827166/2/1000000
+curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/42161/827166/1000000
 ```
 
 `senderAddress` is optional on the direct Arbitrum route: with it, the estimate includes `networkFee`, the depositor's gas. There is no `oftFee` on this route, so:
@@ -169,19 +171,19 @@ Ethereum, Polygon PoS, Plasma, and Tron use a two-stage quote:
 The estimate must include `senderAddress`, because the entrypoint quote and generated deposit parameters depend on the source account. For example, quote a Polygon deposit:
 
 ```bash
-curl -H "X-API-Key: <API_KEY>" "https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/137/827166/<SOURCE_TOKEN_ID>/1000000?senderAddress=0xYourPolygonAddress"
+curl -H "X-API-Key: <API_KEY>" "https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/137/827166/1000000?senderAddress=0xYourPolygonAddress"
 ```
 
 Use the same pattern for the other entrypoint-based networks:
 
 | Source | Estimate path | `senderAddress` format |
 | --- | --- | --- |
-| Ethereum | `/mint-burn/estimate/1/827166/{tokenId}/{amount}` | `0x` EVM address |
-| Polygon PoS | `/mint-burn/estimate/137/827166/{tokenId}/{amount}` | `0x` EVM address |
-| Plasma | `/mint-burn/estimate/9745/827166/{tokenId}/{amount}` | `0x` EVM address |
-| Tron | `/mint-burn/estimate/728126428/827166/{tokenId}/{amount}` | Base58Check or Tron hex address |
+| Ethereum | `/mint-burn/estimate/1/827166/{amount}` | `0x` EVM address |
+| Polygon PoS | `/mint-burn/estimate/137/827166/{amount}` | `0x` EVM address |
+| Plasma | `/mint-burn/estimate/9745/827166/{amount}` | `0x` EVM address |
+| Tron | `/mint-burn/estimate/728126428/827166/{amount}` | Base58Check or Tron hex address |
 
-Append `?senderAddress={sourceAccount}` to each path. Discover the source network's USDT token ID through its `supported-tokens` endpoint; do not assume it is identical in every environment.
+Append `?senderAddress={sourceAccount}` to each path.
 
 For an entrypoint-based network, `oftFee` is the part of the deposit that LayerZero does not deliver to Arbitrum, so:
 
@@ -200,7 +202,7 @@ To target an exact RGB receive amount, search for a gross input whose `receiveAm
 To recheck the fees of a mint you already prepared and have not paid yet, add `?opId={opId}` with `senderAddress` set to the mint's `sourceAddress`. The route, token, depositor, and exact gross amount must match the prepared mint, so its reservation is not counted twice against your verification limit. The estimate quotes the flat fee of the mint's own invoice. A mint that is closed or expired returns `409` with code `12`: do not pay it.
 
 <Warning>
-  Call the estimate before preparing the mint so you can show and record the expected net amount; quote a mint to a witness invoice with that `invoice`. After `POST /mint/op-id`, verify that `mintAmount` is the amount the customer accepted before moving funds. If the invoice itself carries a fungible amount, it must equal `mintAmount`, not the gross EVM deposit.
+  Quote twice. First estimate without an invoice, to show the expected amount. Then create the invoice, estimate again with it, and record that result as the amount the customer accepts. After `POST /mint/op-id`, verify that `mintAmount` is the amount the customer accepted before moving funds. If the invoice itself carries a fungible amount, it must equal `mintAmount`, not the gross EVM deposit.
 </Warning>
 
 ## RGB wallet requirements
@@ -226,7 +228,7 @@ Set up the wallet as follows:
 
 <Steps>
   <Step title="Quote the gross deposit">
-    Call the estimate endpoint with the source EVM network, RGB destination network, EVM token ID, and proposed gross deposit. Record `receiveAmount` as the amount the RGB wallet should receive.
+    Call the estimate endpoint with the source EVM network, RGB destination network, and proposed gross deposit. Record `receiveAmount` as the amount the RGB wallet should receive.
 
     If the customer specifies the desired RGB amount instead, iterate estimates as described in [Estimate the result](#estimate-the-result) to find an exact gross input.
   </Step>
@@ -239,15 +241,17 @@ Set up the wallet as follows:
     Create a new receive invoice in the RGB wallet:
 
     - leave the asset ID out of the invoice, and leave the assignment unspecified (the bridge binds the prepared mint amount);
-    - set an expiry, for example 24 hours;
-    - use the Utexo RGB proxy as the transport endpoint;
+    - set an expiry that leaves 12 hours to 30 days when you prepare the mint (the default limits), for example 24 hours;
+    - use the Utexo RGB proxy of the environment as the transport endpoint. The bridge refuses an invoice that names a proxy it does not support;
     - require 1 confirmation before the receive settles.
 
     Persist the invoice and the wallet's transfer reference with your operation state. For a bridge mint, the invoice normally has an unspecified assignment; the bridge binds the prepared `mintAmount` to that recipient.
 
     An invoice may omit the asset ID and amount. If another client produces an invoice that includes an asset ID or fungible assignment, they must match the supported USDT asset and the prepared `mintAmount`.
 
-    Use a new invoice for every mint. The Mint refuses an invoice it has already paid.
+    Use a new invoice for every mint. An invoice works for one mint only, even if your wallet can reuse it: the Mint refuses an invoice that is already used.
+
+    Before you prepare the mint, estimate again with `invoice` set to this invoice. If the net amount changed, show it to the customer again.
   </Step>
   <Step title="Prepare the mint">
     Send the invoice, the address that will send the deposit as `sourceAddress`, and the **gross source deposit** from the estimate as `amount`:
@@ -260,7 +264,6 @@ Set up the wallet as follows:
         "networkId": 827166,
         "sourceNetworkId": 42161,
         "sourceAddress": "0xYourArbitrumAddress",
-        "tokenId": 2,
         "assetId": "<RGB_ASSET_ID>",
         "invoice": "rgb:...",
         "amount": 1000000
@@ -284,7 +287,7 @@ Set up the wallet as follows:
     }
     ```
 
-    `authorization` is the bridge's permit for this one deposit. Its `nonce` is the `lockId`, the lock ID of the mint, which is derived from `opId` and `witnessTxId` (the Bitcoin transaction that will anchor the mint). Its `deadline` is a Unix time. `settlementData` is `abi.encode(uint256 lockId, uint64 beforeBlock)` followed by one flat fee type byte: `0` for a blinded invoice, `1` for a witness invoice. `beforeBlock` is the Arbitrum block that the deposit must be included before.
+    `authorization` is the bridge's permit for this one deposit. Its `nonce` is the `lockId`, the lock ID of the mint, which is derived from `opId` and `witnessTxId` (the Bitcoin transaction that will anchor the mint, which cannot change after the lock). Its `deadline` is a Unix time. `settlementData` is `abi.encode(uint256 lockId, uint64 beforeBlock)` followed by one flat fee type byte: `0` for a blinded invoice, `1` for a witness invoice. `beforeBlock` is the Arbitrum block that the deposit must be included before.
 
     Before moving funds, verify all of the following:
 
@@ -340,7 +343,7 @@ Set up the wallet as follows:
     The bridge takes the commission that applies when the deposit arrives. Right before you send the deposit, recheck the prepared mint with `GET /mint-burn/estimate/...?opId={opId}` (see [Estimate lifecycle](#estimate-lifecycle-and-exact-receive-amounts)). If `receiveAmount` no longer equals `mintAmount`, do not deposit: prepare a new mint with a new invoice.
   </Step>
   <Step title="Track the mint">
-    Poll the mint until it reaches `completed` or `expired`:
+    Poll the mint until it reaches `completed`, `expired` or `failed`, and contact Utexo if it reaches `blocked`:
 
     ```bash
     curl https://gateway.mint.utexo.com/api/v0/lock/9f2c...e41a/status \
@@ -371,7 +374,7 @@ Set up the wallet as follows:
 
 ### Deposit from another network
 
-From Ethereum, Polygon PoS, Plasma, or Tron, quote and prepare the mint with that network as `sourceNetworkId`. Include the depositor in the estimate's `senderAddress` query parameter and in the `/mint/op-id` request's `sourceAddress`, and include the source `tokenId`.
+From Ethereum, Polygon PoS, Plasma, or Tron, quote and prepare the mint with that network as `sourceNetworkId`. Include the depositor in the estimate's `senderAddress` query parameter and in the `/mint/op-id` request's `sourceAddress`.
 
 `amount` remains the gross amount deposited on the source network. The response adds an `entrypoint` object; `mintAmount` is the net amount quoted to arrive as USDT on RGB after the upstream delivery and bridge commission.
 
@@ -406,6 +409,8 @@ await wallet.writeContract({
 
 `p` is `entrypoint.depositParams`. `extraOptions`, `payload`, `authorizationNonce` and `authorizationSignature` are returned as hex without the `0x` prefix, and `authorizationDeadline` as a decimal string. On these routes the bridge's permit is in `depositParams`, and the response has no `authorization` field. On Tron, make the equivalent calls with TronWeb. Then track the mint with `GET /lock/{opId}/status`.
 
+Before you submit the deposit, check that the account holds `entrypoint.totalNativeRequired` of the native currency. On Tron, set the transaction's fee limit to `entrypoint.networkFeeLimit`. The fee can be measured only when the account already holds the USDT, has enough TRX for `nativeFee`, and has approved the entrypoint contract. So on Tron, approve the entrypoint contract **before** you prepare the mint. Its address is `bridgeContract` of Tron in `GET /networks`. Check that it matches `entrypoint.contractAddress` in the response. When `networkFeeLimit` is missing, do not use `networkFee` as a fee limit, and do not repeat the same `POST /mint/op-id` request: it returns the stored result without a new measurement. Estimate the limit with TronWeb, or prepare a new mint with a new invoice.
+
 ## Burn and unlock
 
 <Warning>
@@ -416,7 +421,7 @@ await wallet.writeContract({
 
 ### Choose the burn destination
 
-A BFA burn has one 32-byte field for the payout target, the burn reason (`burnReason`). It holds `hash_v1(record)` of a **V1 burn destination record**. The bridge releases a V1 burn with a direct `fundsOut` on Arbitrum (`dstEid` `0`), or with `lzFundsOut` through USDT0 / LayerZero to another network. `/unlock` must carry the record.
+A BFA burn has one 32-byte field for the payout target, the burn reason (`burnReason`). It holds `hash_v1(record)` of a **V1 burn destination record**. The bridge releases a V1 burn with a direct `fundsOut` on Arbitrum (`dstEid` `0`), or with `lzFundsOutCall` on `MultisigProxy` through USDT0 / LayerZero to another network. `/unlock` must carry the record.
 
 A V1 record has four fields:
 
@@ -490,21 +495,20 @@ Test your implementation against the published vectors before you burn. For exam
     Quote the gross amount to burn by reversing the route:
 
     ```bash
-    curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/827166/42161/2/1000000
+    curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/827166/42161/1000000
     ```
 
-    Show the customer both the gross burn and `receiveAmount`. The recipient receives `receiveAmount`; `totalTokenFee` (the bridge commission plus, on a LayerZero release, `oftFee`) is deducted. Do not burn less than `minAmount`. The quote does not check current release liquidity, so perform the capacity check separately.
+    Show the customer both the gross burn and `receiveAmount`. The recipient receives about `receiveAmount`, after `totalTokenFee` (the bridge commission plus, on a LayerZero release, `oftFee`). It is a quote: the commission and minimum in force **when the release is paid** apply. Do not burn less than `minAmount`. The quote does not check current release liquidity, so perform the capacity check separately.
   </Step>
   <Step title="Check release capacity">
     ```bash
-    curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/unlock/capacity/827166/42161/<EVM_TOKEN_ID>
+    curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/unlock/capacity/827166/42161
     ```
 
     ```json
     {
       "srcNetworkId": 827166,
       "networkId": 42161,
-      "tokenId": 2,
       "poolBalance": "1354199",
       "pendingReleases": "0",
       "availableOutflow": "135419",
@@ -512,7 +516,9 @@ Test your implementation against the published vectors before you burn. For exam
     }
     ```
 
-    Do not burn more than `available`. It is the available USDT or USDT0 liquidity in the bridge, less releases in progress, capped by the current outflow limit when one is set. Also do not burn less than the estimate's `minAmount` (the Arbitrum bridge's `minFundsOutAmount`). Capacity is a snapshot and is not reserved for you, so recheck it immediately before the burn.
+    Do not burn more than `available`. It is the available USDT or USDT0 liquidity in the bridge, less releases in progress, capped by the current outflow limit when one is set. Also do not burn less than the estimate's `minAmount` (the Arbitrum bridge's `minFundsOutAmount`). Capacity is a snapshot and is not reserved for you, so recheck it immediately before the burn. Burns that are already held are not in `pendingReleases`.
+
+    A burn above `available` is not refused. It is accepted and **held** until the release fits, and there is no fixed time for that. A burn larger than any single release can carry at the current liquidity waits until liquidity grows. If the commission or the minimum rises while a burn waits, the payout can be smaller than quoted, or fail. A `503` with code `15` means that releases are paused: do not burn.
   </Step>
   <Step title="Prepare the RGB wallet">
     Refresh the wallet and check two things:
@@ -604,7 +610,7 @@ Test your implementation against the published vectors before you burn. For exam
 
     Send the result as the `consignment` field of `/unlock`. Do not encode the path or a hex representation of the file; `/unlock` expects standard base64 of the raw consignment bytes.
 
-    Optionally, send the same body to `POST /unlock/verify` first. It runs the checks `/unlock` runs before it claims the burn (burn shape, bridged asset, payout destination, screening of the payout address) and returns `operationId`, `amount`, `recipient`, `assetId`, and `burnTxid`. It does not refuse a burn for outflow capacity: if the amount does not fit the current limits, it also returns `holdReason`, the reason `/unlock` would hold the release. Nothing is claimed or sent, so it can be repeated. It does not check Bitcoin finality, the deposits behind earlier mints, or the reject list.
+    Optionally, send the same body to `POST /unlock/verify` first. It runs the checks `/unlock` runs before it claims the burn (burn shape, bridged asset, payout destination, screening of the payout address, and the bridge's own validation of the consignment against its Bitcoin indexer and the asset's reject list) and returns `operationId`, `amount`, `recipient`, `assetId`, and `burnTxid`. It does not refuse a burn for outflow capacity: if the amount does not fit the current limits, it also returns `holdReason`, the reason `/unlock` would hold the release. Nothing is claimed or sent, so it can be repeated. A burn that the reject list blocks returns `422` with code `10`. It does not check Bitcoin finality, and the signers repeat the checks of the earlier deposits and the reject list themselves.
 
   </Step>
   <Step title="Submit the burn">
@@ -616,25 +622,21 @@ Test your implementation against the published vectors before you burn. For exam
         "consignment": "<BASE64_CONSIGNMENT>",
         "srcNetworkId": 827166,
         "destinationNetworkId": 42161,
-        "tokenId": 2,
+        "burnDestination": {
+          "version": 1,
+          "destinationChainId": 42161,
+          "dstEid": 0,
+          "recipient": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266"
+        },
         "maxFeeRate": "1000000000"
       }'
     ```
 
     `maxFeeRate` is optional. When supplied, it is a non-negative decimal string containing the maximum EVM gas price in wei that you accept.
 
-    Add the record the burn commits to as `burnDestination`:
+    `burnDestination` is required. It is the exact record the burn commits to; a request without it is refused.
 
-    ```json
-    "burnDestination": {
-      "version": 1,
-      "destinationChainId": 42161,
-      "dstEid": 0,
-      "recipient": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266"
-    }
-    ```
-
-    Submit right after the burn; you do not need to wait for Bitcoin confirmations. The signer enclaves require 6 confirmations of the burn before they sign, and the bridge waits for them itself. The amount and payout destination are read from the consignment and cannot be overridden by the request.
+    Submit right after the burn; you do not need to wait for Bitcoin confirmations. The release waits for 6 Bitcoin confirmations of the burn, and the bridge waits for them itself. The amount and payout destination are read from the consignment and cannot be overridden by the request.
   </Step>
   <Step title="Confirm the release">
     A successful submission returns `200` with one of three statuses:
@@ -654,9 +656,9 @@ Test your implementation against the published vectors before you burn. For exam
     | `confirming` | The burn is accepted and claimed, but not final on Bitcoin yet. Nothing was sent and `evmTxHash` is empty. The bridge sends the release itself once the burn is final. Do not resend: a second `/unlock` of the same burn returns `409` |
     | `held` | The burn is accepted and claimed, but its release cannot go out now, for example because the outflow limit dropped after your check. `holdReason` says why. Nothing was sent and `evmTxHash` is empty. The bridge sends the release itself once it can. Do not resend: a second `/unlock` of the same burn returns `409` |
 
-    `operationId` is the keccak256 of the consignment. The transfer history lists the burn under it: `SOURCE_IN` while it waits for Bitcoin finality, `HELD` while its release is held (a `confirming` burn can become held too), `SIGNING` while the release is signed, `DEST_OUT` once it is out, and `SETTLED` once it is paid. A burn shows as `FAILED`, and can be unlocked again, when no release goes out within 24 hours, or when the bridge's Bitcoin indexer still does not know its transaction an hour after the unlock (for example, because it was never broadcast, replaced or dropped). The time a burn is held does not count.
+    `operationId` is the keccak256 of the consignment. The transfer history lists the burn under it: `SOURCE_IN` while it waits for Bitcoin finality, `HELD` while its release is held (a `confirming` burn can become held too), `SIGNING` while the release is signed, `DEST_OUT` once it is out, and `SETTLED` once it is paid. A burn shows as `FAILED`, and can be unlocked again, when no release goes out within 24 hours, for example because its Bitcoin transaction was never broadcast, or was replaced or dropped. Depending on the deployment, a burn whose transaction stays unknown to the bridge can fail earlier, after about an hour. The time a burn is held does not count.
 
-    Verify that `recipient` is the payee committed in the burn. The recipient receives the estimate's `receiveAmount`.
+    Verify that `recipient` is the payee committed in the burn. The estimate's `receiveAmount` is not guaranteed: read the amount paid and the actual commission from the transfer history once the burn is `SETTLED`.
 
     A `confirming` response can name what the burn waits for. `waitReason` `signer_headers_behind` means that the signers' Bitcoin headers are behind a block the release needs: `waitRequiredHeight` is that block's height and `waitSignerHeight` is the signers' height. The transfer history shows the same three fields while the burn waits.
   </Step>
@@ -664,21 +666,20 @@ Test your implementation against the published vectors before you burn. For exam
 
 ### Release to another network
 
-To release to Ethereum, Polygon PoS, Plasma, or Tron, use that network as the destination in every burn request, and use the token ID of USDT on that network:
+To release to Ethereum, Polygon PoS, Plasma, or Tron, use that network as the destination in every burn request:
 
 ```bash
-curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/827166/137/<DESTINATION_TOKEN_ID>/1000000
-curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/unlock/capacity/827166/137/<DESTINATION_TOKEN_ID>
+curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/mint-burn/estimate/827166/137/1000000
+curl -H "X-API-Key: <API_KEY>" https://gateway.mint.utexo.com/api/v0/unlock/capacity/827166/137
 ```
 
-The burn must commit a V1 burn destination for that network (see [Choose the burn destination](#choose-the-burn-destination)). In `POST /unlock`, set `destinationNetworkId` to the destination network, send the `burnDestination` record, and set `tokenId`, which is required for these releases:
+The burn must commit a V1 burn destination for that network (see [Choose the burn destination](#choose-the-burn-destination)). In `POST /unlock`, set `destinationNetworkId` to the destination network and send the matching `burnDestination` record:
 
 ```json
 {
   "consignment": "<BASE64_CONSIGNMENT>",
   "srcNetworkId": 827166,
   "destinationNetworkId": 137,
-  "tokenId": <DESTINATION_TOKEN_ID>,
   "burnDestination": {
     "version": 1,
     "destinationChainId": 137,
@@ -688,20 +689,21 @@ The burn must commit a V1 burn destination for that network (see [Choose the bur
 }
 ```
 
-The bridge releases from Arbitrum with `lzFundsOut` and sends the funds through USDT0 / LayerZero, so `evmTxHash` is the Arbitrum transaction. A confirmed Arbitrum transaction means the send was submitted; delivery to the recipient happens later, in a separate transaction on the destination network. The estimate's `oftFee` covers what the OFT keeps on delivery, and `receiveAmount` is what arrives. The bridge pays the LayerZero messaging fee (`lzNativeFee`).
+The bridge releases from Arbitrum with `lzFundsOutCall` on `MultisigProxy`, which passes the funds to the USDT0 / LayerZero adapter, so `evmTxHash` is the Arbitrum transaction. A confirmed Arbitrum transaction means the send was submitted; delivery to the recipient happens later, in a separate transaction on the destination network. The estimate's `oftFee` covers what the OFT keeps on delivery, and `receiveAmount` is the quoted delivery. The bridge pays the LayerZero messaging fee (`lzNativeFee`).
 
 ## Retries and errors
 
-Errors have the shape `{"error":"...","code":4,"details":{...}}`. `details` is present only when the error has structured retry information.
+Errors have the shape `{"error":"...","code":2,"details":{"amount":"...","minAmount":"..."}}`. `details` is optional, also for the codes that define it: branch on the HTTP status and `code`, and show the numbers only when they are there.
 
 | HTTP | Code | When | What to do |
 | --- | --- | --- | --- |
-| `400` | `65535` | Route, network, token, address, or amount is invalid; the amount does not cover commission; or on `/unlock`, the consignment is not a burn, has no burn reason, or its `burnDestination` is missing or does not match the burn reason | Correct the request; do not continue with a burn |
+| `400` | `65535` | Route, network, address, or amount is invalid; the amount does not cover commission; or on `/unlock`, the consignment is not a burn, has no burn reason, or its `burnDestination` is missing or does not match the burn reason | Correct the request; do not continue with a burn |
 | `400` | `2` | The amount is below the route's minimum (`details.amount`, `details.minAmount`) | Raise the amount |
 | `401` | - | The API key or session is missing or invalid | Check the key |
 | `403` | `9` | Estimate or `/mint/op-id`: the mint would exceed the verification limit of an account without KYC or KYB | Complete verification |
 | `403` | - | `/mint/op-id`, `/unlock`, `/unlock/verify`: screening refused the address, the `sourceAddress` of a mint or the payout address of a burn | Do not retry; contact Utexo |
-| `404` | - | `/lock/{opId}/status`: unknown `opId`. `/unlock`: unknown network | Check the identifiers |
+| `404` | - | `/lock/{opId}/status`: unknown `opId`. `/unlock`: unknown network, or the burn cites a mint this bridge never prepared | Check the identifiers |
+| `409` | - | `/unlock`: the burn cites a mint whose deposit is not complete yet | Retry later |
 | `409` | - | `/mint/op-id`: the invoice is already used or belongs to another preparation, or the unpaid-mint limit is reached. `/unlock`: the burn was already released or is being released, `confirming` and `held` included | Use a new invoice; for a burn, do not submit another release, follow the transfer history |
 | `409` | `12` | Estimate with `opId`: the prepared mint is closed or expired | Do not pay it; check its status |
 | `409` | `6`, `7`, `8`, `14` | `/unlock`: the bridge could not keep the burn waiting for Bitcoin finality (relay behind the burn block, too few confirmations, relay depth refused, or the signers' Bitcoin headers behind a block the release needs) | Retry the same request later |
@@ -711,8 +713,10 @@ Errors have the shape `{"error":"...","code":4,"details":{...}}`. `details` is p
 | `429` | - | `/unlock`: too many of your burns are waiting for their release | Retry once one of them is released |
 | `500` | - | Validation, signing, or submission failed | Reconcile operation state before retrying, then contact Utexo with the `opId` or burn `operationId` |
 | `503` | - | The route's commission cannot be priced, a LayerZero quote is unavailable, or another mint on the wallet is not broadcast yet; on `/unlock`, a signer enclave is not ready and nothing was sent | Do not prepare or submit; retry later |
+| `503` | - | `/mint/op-id`: "this prepared mint is cancelled" | Do not pay it. The invoice stays reserved: use a new invoice for the next mint |
 | `503` | `11` | `/mint/op-id`: the mint wallet has no bridge right to spare | Retry the same request later; it refills itself |
+| `503` | `15` | `/mint/op-id`, `/unlock/capacity`: the bridge contract is paused in that direction | Do not deposit or burn. Retry after the pause. Keep tracking operations already submitted |
 
 On `POST /mint/op-id`, a `400` may indicate that `sourceAddress` is missing, the deposit does not cover the commission, the invoice is malformed, the invoice amount or asset does not match, the invoice is a witness invoice on a route without a witness fee, or the route is invalid. A `409` indicating that the RGB invoice was already used means you must create a new invoice. Sending the same request again for a prepared mint that is not paid yet resumes it; the retry never renews the original deadline.
 
-For unlock codes `6`, `7`, and `8`, and for a `confirming` or `held` response, nothing was sent to the destination EVM network, and retrying the same request with the same consignment is safe. For transport errors or a `500` during an irreversible or externally submitted step, first reconcile the RGB wallet, bridge status, and EVM transaction state. Do not assume the operation failed merely because the response was lost.
+For unlock codes `6`, `7`, `8` and `14`, nothing was sent and the burn is not claimed: retry the same request with the same consignment later. A `confirming` or `held` response is different. The burn is claimed and the bridge releases it itself, so do not send it again: another request returns `409`. For transport errors or a `500` during an irreversible or externally submitted step, first reconcile the RGB wallet, bridge status, and EVM transaction state. Do not assume the operation failed merely because the response was lost.
