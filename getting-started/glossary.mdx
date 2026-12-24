@@ -29,13 +29,13 @@ Key terms used throughout the Utexo documentation.
 
 **CFA (Collectible Fungible Asset)** An RGB asset type for tokens with a fixed supply cap per issuance batch. CFAs are used for assets such as limited-edition tokens; USDT on Bitcoin uses BFA. Unlike NIA assets, multiple CFA issuances can be made by the same issuer up to a defined global cap.
 
-**Channel (Lightning)** A bidirectional payment channel opened between two Lightning Network nodes. Channels allow off-chain USDT and BTC transfers with instant settlement. Utexo manages channel lifecycle, routing, and liquidity on behalf of integrators.
+**Channel (Lightning)** A bidirectional payment channel opened between two Lightning Network nodes. Channels can carry BTC and RGB assets off-chain. With Utexo they are experimental and work on test networks only.
 
 **Client-Side Validation** The RGB protocol's core security model. Instead of verifying asset state on a public blockchain, the recipient validates the full chain of ownership locally using cryptographic proofs. This preserves privacy and removes the need for global consensus on asset balances.
 
-**Commitment** A compact cryptographic hash anchored to a Bitcoin UTXO that represents off-chain RGB state. Commitments are indistinguishable from ordinary Bitcoin transaction metadata on-chain.
+**Commitment** A compact cryptographic hash anchored to a Bitcoin UTXO that represents off-chain RGB state. A commitment is visible in the Bitcoin transaction, for example in an `OP_RETURN` output, but it does not reveal the asset or the amount.
 
-**Connector (Mint)** A stateless gRPC microservice that monitors a specific blockchain's smart contract for `FundsIn` events and issues `FundsOut` transactions on the destination chain. Each supported network has its own Connector implementation. All transfer state is held by the Mint orchestrator.
+**Connector (Mint)** A gRPC service that handles one side of a Mint transfer. The EVM connectors watch the bridge and entrypoint contracts for deposits and submit releases. The RGB connector prepares and broadcasts mints, and keeps the state of the mint wallet.
 
 **Consignment** The data a sender hands to the receiver to prove an RGB transfer: the relevant contract history and state transitions. The receiver validates it before accepting the transfer.
 
@@ -47,7 +47,7 @@ Key terms used throughout the Utexo documentation.
 
 ## F
 
-**FundsIn** The bridge call and event used when a user locks USDT0 on Arbitrum for a mint. The deposit includes the RGB operation ID (OpId) of the prepared mint. The Mint Connector detects the event and notifies the Mint orchestrator.
+**FundsIn** The bridge call and event used when a user locks USDT0 on Arbitrum for a mint. The deposit carries the lock ID of the prepared mint and a signed permit for that one deposit. The Mint Connector detects the event and notifies the Mint orchestrator.
 
 **FundsOut** The bridge call that releases USDT0 to the recipient after a validated RGB burn. An M-of-N quorum of release signer enclaves signs the release, and `MultisigProxy` calls `fundsOut` once the quorum is met.
 
@@ -65,7 +65,7 @@ Key terms used throughout the Utexo documentation.
 
 **LDK (Lightning Development Kit)** An open-source library by Spiral (Block) that implements the Lightning Network protocol in Rust. The Utexo RGB Lightning Node is built on top of LDK, enabling it to manage payment channels and route Lightning payments for RGB assets.
 
-**LSP (Lightning Service Provider)** A node operator that provides channel liquidity and routing services to wallet users. Utexo acts as an LSP, opening inbound channels on behalf of users so they can receive Lightning payments without running their own node.
+**LSP (Lightning Service Provider)** A node operator that provides channel liquidity and routing services to wallet users. It can open inbound channels so that users receive Lightning payments without running their own node. LSP support in the Utexo SDKs is experimental and for test networks only.
 
 ## M
 
@@ -73,7 +73,7 @@ Key terms used throughout the Utexo documentation.
 
 **Mint Connector** See _Connector (Mint)_.
 
-**Mint orchestrator** The central Mint coordinator. It tracks all in-flight transfers in a database, processes events from Connectors, and drives each transfer to completion or cancellation.
+**Mint orchestrator** The central Mint coordinator. It tracks all in-flight transfers in a database, processes events from Connectors, and moves each transfer through its states until it completes, expires or stops.
 
 **Mnemonic** A 12 or 24-word BIP-39 seed phrase that represents the root key of a wallet. Store it securely offline — it is the only way to recover a wallet. Never share it.
 
@@ -85,7 +85,7 @@ Key terms used throughout the Utexo documentation.
 
 ## O
 
-**OpId (Operation ID)** The identifier of an RGB operation. For a mint, the user includes the prepared mint's OpId in the USDT0 deposit, which binds the deposit to that one mint. Mint status is tracked by OpId.
+**OpId (Operation ID)** The identifier of an RGB operation. The Mint API returns the OpId of a prepared mint, and mint status is tracked by it. The deposit does not carry the OpId itself. It carries the **lock ID**, a hash of the OpId and of the Bitcoin transaction that anchors the mint, which binds the deposit to that one mint.
 
 ## P
 
@@ -119,7 +119,7 @@ Key terms used throughout the Utexo documentation.
 
 **UDA (Unique Digital Asset)** An RGB asset type for non-fungible tokens (NFTs) on Bitcoin. Each UDA has a unique token ID and represents a one-of-a-kind digital item. UDAs are issued and transferred using the RGB protocol with client-side validation.
 
-**USDT (RGB)** Tether's USDT stablecoin issued natively on Bitcoin using the RGB protocol. Distinct from ERC-20 USDT (Ethereum) and TRC-20 USDT (Tron). RGB USDT is transferred on-chain with RGB and validated client-side.
+**USDT (RGB)** USDT on Bitcoin: an RGB asset that the Utexo Mint creates when USDT0 is locked on Arbitrum. Burning it releases USDT0 again. Distinct from ERC-20 USDT (Ethereum) and TRC-20 USDT (Tron). It is transferred on-chain with RGB and validated client-side. Identify it by its [asset ID](/usdt-on-bitcoin/overview), not by its ticker.
 
 **USDT0** Tether's omnichain USDT, which moves between networks through LayerZero. The Utexo Mint locks USDT0 on Arbitrum to mint USDT on Bitcoin, and releases it after a burn.
 

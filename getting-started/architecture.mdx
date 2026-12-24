@@ -4,11 +4,42 @@ description: "How Bitcoin, RGB, the Utexo execution layer, the Mint, and Swap fi
 sidebarTitle: "Architecture"
 ---
 
-Utexo is built on a layered stack. Each layer has a distinct and non-overlapping role. Together they deliver the properties that make Bitcoin-native stablecoin settlement viable for production payment systems: deterministic costs, settlement privacy, and Bitcoin-backed security. The Mint and Swap layers extend this stack outward, connecting external EVM-based networks and enabling non-custodial BTC/USDT exchange on Bitcoin.
+Utexo is built on a layered stack. Each layer has a distinct and non-overlapping role. Together they deliver the properties that make Bitcoin-native stablecoin settlement viable for production payment systems: fees quoted before each transfer, settlement privacy, and settlement anchored to Bitcoin. The Mint and Swap layers extend this stack outward, connecting other networks and enabling cross-chain swaps.
 
-<Frame caption="Utexo Architecture">
-  ![Screenshot 2026 05 28 At 19 41 21](/images/Screenshot-2026-05-28-at-19.41.21.png)
-</Frame>
+```mermaid
+flowchart TB
+  App["Your app or wallet<br/>SDK, Mint API, Swap API"]
+  Sources["Ethereum, Polygon PoS, Plasma, Tron<br/>through USDT0 / LayerZero"]
+
+  subgraph Mint["Mint"]
+    Bridge["Bridge contracts on Arbitrum<br/>hold the locked USDT0"]
+    EvmC["EVM connectors<br/>watch deposits, submit releases"]
+    Orch["Mint orchestrator"]
+    RgbC["RGB connector<br/>prepares and broadcasts mints"]
+    MintS["Mint signer enclave"]
+    RelS["Release signer enclaves<br/>M-of-N quorum"]
+  end
+
+  Swap["Swap<br/>quotes, intents, resolvers"]
+  RGB["RGB<br/>asset state, validated by each wallet"]
+  Bitcoin["Bitcoin<br/>anchors every RGB transfer"]
+
+  App --> Orch
+  App --> Swap
+  App -->|"on-chain transfers"| RGB
+  Sources -->|"deposits"| Bridge
+  Bridge -->|"deposit events"| EvmC
+  EvmC --> Orch
+  Orch --> RgbC
+  RgbC -->|"mint to sign"| MintS
+  RgbC -->|"mints"| RGB
+  Orch -->|"burn to release"| RelS
+  RelS -->|"signatures"| EvmC
+  EvmC -->|"releases USDT0"| Bridge
+  RGB -->|"commitments"| Bitcoin
+```
+
+The diagram shows what runs today. Lightning is not in it, because it is experimental and works on test networks only.
 
 ## Stack Overview
 
@@ -17,7 +48,7 @@ Utexo is built on a layered stack. Each layer has a distinct and non-overlapping
 | Bitcoin | Settlement anchor and finality | Double-spend prevention, dispute resolution, irreversible state |
 | Lightning Network | Off-chain payment channels | RGB asset payments over channels — WIP, experimental testing only; not recommended for production |
 | RGB | Asset issuance and client-side validation | Stablecoin creation, privacy-preserving transfers, Bitcoin-secured ownership |
-| Utexo | Execution and coordination layer | Routing, liquidity, fee management, SDK/API abstraction |
+| Utexo | Execution and coordination layer | Mint and Swap coordination, fee quotes, SDKs and APIs |
 | Mint | USDT Cross-chain connectivity | Inbound and outbound transfers between the RGB layer and Arbitrum (USDT0 hub), with Ethereum, Polygon PoS, Plasma and Tron reached through USDT0 / LayerZero |
 | Swap | Cross-chain swap | Intent-based cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana |
 
@@ -27,16 +58,16 @@ In the Utexo model, ownership proofs are validated locally by users' wallets (cl
 
 Bitcoin serves as the settlement and finality anchor for the entire Utexo system.
 
-It handles correctness, finality and dispute resolution, acting as the foundational layer that grants irreversible settlement and strong security. This allows Utexo to decouple settlement guarantees from execution cost volatility.
+It handles correctness, finality and dispute resolution, acting as the foundational layer that grants irreversible settlement and strong security. An RGB transfer still pays the Bitcoin network fee of the transaction that anchors it.
 
 **What this means in practice:**
 
-- Individual payments, asset transfers, and balances are not recorded on-chain. Only compact cryptographic commitments derived from Utexo activity are anchored to Bitcoin in the form of UTXOs, indistinguishable from other ordinary metadata.
+- RGB amounts, assets and balances are not recorded on-chain. The Bitcoin transaction that anchors a transfer is public, and so is the commitment in it, for example in an `OP_RETURN` output. The commitment does not reveal what was transferred. The details travel in the consignment, from sender to receiver.
 - By anchoring state commitments to Bitcoin via RGB, Utexo ensures that execution taking place off-chain cannot be arbitrarily rewritten or manipulated without detection.
 - This model minimizes on-chain footprint while preserving the ability to prove that off-chain execution followed the agreed rules, remaining accountable to a globally verifiable settlement layer.
 
 <Info>
-  If off-chain execution were to fail, stall, or behave maliciously, participants retain the ability to fall back to Bitcoin-backed guarantees. This approach allows Utexo to scale payment activity without compromising on the long-term trust model that Bitcoin provides.
+  Bitcoin enforces who can spend an output and prevents double spends. It does not store RGB history, so a wallet needs its own state or a backup to use its assets. Redeeming USDT on Bitcoin for USDT0 also depends on the Mint: the release signers must approve the release, and the bridge must have the capacity to pay it.
 </Info>
 
 ## Lightning Network
@@ -56,7 +87,7 @@ RGB uses a client-side validation model: contract state is maintained locally by
 **What this means in practice:**
 
 - Asset transfers are private by default. There is no public ledger of individual RGB transfers.
-- USDT issued via RGB is a real Bitcoin-layer asset with Bitcoin-backed finality, not a wrapped token on a separate chain.
+- USDT on Bitcoin is an RGB asset that moves and settles on Bitcoin. The [Utexo Mint](/product-suite/mint) creates it against USDT0 locked on Arbitrum, and burning it releases that USDT0. See [USDT on Bitcoin](/usdt-on-bitcoin/overview).
 - The RGB protocol enforces asset supply integrity: issuance, transfer, and destruction are cryptographically verifiable by any participant holding the relevant contract history.
 
 ## Utexo Execution Layer
@@ -81,8 +112,8 @@ The Utexo Mint connects external EVM-based and Non-EVM-based networks to the Bit
 
 The Mint is composed of these coordinated components:
 
-1. **Mint orchestrator** that tracks all in-flight transfers in a database and drives each one to completion or cancellation.
-2. **Connectors**, stateless chain-specific gRPC services that watch bridge contracts for `FundsIn` events and issue `FundsOut` transactions.
+1. **Mint orchestrator** that tracks all in-flight transfers in a database and moves each one through its states until it completes, expires or stops.
+2. **Connectors**, chain-specific gRPC services. The EVM connectors watch the bridge and entrypoint contracts for deposits and submit releases through `MultisigProxy`. The RGB connector prepares and broadcasts mints, and keeps the state of the mint wallet.
 3. **Bridge contracts on Arbitrum**: the Bridge holds locked USDT0, and `MultisigProxy` verifies the release signer quorum before any release.
 4. **Mint signer**, an AWS Nitro Enclave holding the RGB mint rights, that signs the mint PSBT only after verifying the matching USDT0 deposit on Arbitrum.
 5. **Release signer federation**, independent signer enclaves of which an M-of-N quorum must sign (EIP-712) every EVM release after an RGB burn.
@@ -96,7 +127,7 @@ The signer nodes share one enclave codebase, the Enclave Signer, and a REST Gate
 
 ## Swap
 
-Utexo Swap is an intent-based liquidity layer for cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana. Resolvers compete to price and fulfill each swap, and every swap settles through a dedicated escrow on the source chain, reducing reliance on centralized venues for rebalancing and conversion.
+Utexo Swap is an intent-based liquidity layer for cross-chain swaps across Bitcoin, Ethereum, Tron, and Solana. Resolvers price and fulfill each swap, which reduces reliance on centralized venues for rebalancing and conversion. The routes that are open depend on the affiliate and the environment.
 
 **How it works:**
 
@@ -104,19 +135,19 @@ Swap uses an intent-based execution model with two participants: the **user**, w
 
 1. **Quote** - The user requests a quote for their desired currency pair and amount via the Utexo Swap API. The API returns a time-limited execution estimate with all pricing information.
 2. **Intent creation** - The user creates a structured intent specifying their addresses and the agreed quote identifier, representing their intention to execute the swap under the quoted conditions.
-3. **Signing** - The user signs the intent off-chain, cryptographically authorizing resolvers to execute the swap according to the quoted conditions.
-4. **Execution** - Utexo notifies the winning resolver, who deposits assets into a per-swap escrow contract. Funds are only released once fulfillment is verified on-chain. The swap either completes in full or reverts, there is no partial execution risk.
+3. **Funding** - The user signs an approval that the resolver broadcasts, or sends the source tokens in a transaction of their own. Most quotes lock the tokens in an escrow. A quote with `deposit_type: "direct"` sends them to the resolver without one.
+4. **Fulfillment** - After the deposit is confirmed, the resolver pays the user on the destination chain. Once Utexo verifies that payment, the resolver can claim the escrow. If the swap is not fulfilled, the escrow is refunded in a separate transaction.
 
 **Key properties:**
 
 | Property | Description |
 | --- | --- |
-| Non-custodial | Users maintain control of assets throughout the swap process |
-| Atomic settlement | Swaps complete in full or revert safely — no partial fills |
-| Best execution | Resolvers compete on price for every quote |
+| Escrowed deposits | The escrow rules, not the resolver, decide who can take the tokens. On Bitcoin and RGB, the refund path is signed by a protocol key, not by the user's key |
+| Settlement | An optimized same-chain swap is one atomic transaction. A standard swap uses separate transactions on each chain, with a refund path after a deadline |
+| Pricing | The API returns the best quote from the resolvers that are eligible for the affiliate and route. An affiliate can be set to use a single resolver |
 
 <Info>
-  For full component details, supported networks, transfer flow and security properties, see [Swap](/product-suite/swap).
+  For supported networks, funding flows and the exact escrow rules, see [Swap](/product-suite/swap) and its [security model](/product-suite/swap/security-model).
 </Info>
 
 ## Further Reading

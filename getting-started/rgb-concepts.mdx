@@ -25,13 +25,13 @@ Every RGB allocation is bound to a Bitcoin UTXO. Wallets therefore keep two kind
 | **Vanilla** | Plain BTC | Fees, funding, and BTC withdrawals |
 | **Colored** | RGB asset allocations | Receiving and holding RGB assets |
 
-Before a wallet can receive or issue RGB assets, it must create colored UTXOs from its BTC (`POST /createutxos` on RLN, `createUtxos()` in the SDK).
+To issue an asset, or to receive one with a **blinded** invoice, a wallet first creates colored UTXOs from its BTC (`POST /createutxos` on RLN, `createUtxos()` in the SDK). A **witness** invoice does not need them: the sender creates the receiving output. The [invoice kinds](#invoices) are explained below.
 
 ## Assets and amounts
 
 - Each asset has an **asset ID** of the form `rgb:...`. USDT on Bitcoin issued through the [Utexo Mint](/product-suite/mint) uses the RGB **BFA** asset schema: supply increases only when USDT0 is locked on Arbitrum, and decreases when RGB USDT is burned to release it. Test assets you issue yourself (for example in the [RLN Quick Start](/rgb-lightning-node/quickstart)) are usually **NIA** (non-inflationary asset) with a fixed supply.
 - Amounts are **integer base units**. One displayed unit equals `10 ** precision` base units.
-- A wallet only knows about assets it has received or issued. Get the asset ID from the sender or an authoritative registry.
+- A wallet knows about an asset once it has received it, issued it, or imported its contract file. Get the asset ID from an authoritative source, such as [USDT on Bitcoin](/usdt-on-bitcoin/overview).
 
 ## Invoices
 
@@ -39,10 +39,10 @@ To receive, the receiver creates an **RGB invoice** containing the asset, the am
 
 | Invoice | How it works | Use when |
 | --- | --- | --- |
-| **Blinded** | Refers to one of the receiver's UTXOs in blinded form, hiding it from the sender. | Default for app-to-app transfers. More private. |
-| **Witness** | The sender creates the receiving output in the transfer transaction, so the sender provides witness data (at least the BTC amount for that output). | The integration needs witness-bound receive semantics. Less private than a blinded invoice. |
+| **Blinded** | Refers to one of the receiver's UTXOs in blinded form, hiding it from the sender. | The receiver has a free colored UTXO. More private. |
+| **Witness** | The sender creates the receiving output in the transfer transaction, so the sender provides witness data (at least the BTC amount for that output). | The receiver has no colored UTXO yet. Less private than a blinded invoice. |
 
-An invoice that names an asset only works if the receiving wallet already knows that asset. To receive an asset for the first time, create a blinded invoice without an asset ID; the sender chooses the asset when paying. After that first transfer, the receiver can create invoices for that asset.
+An invoice that names an asset only works if the receiving wallet already knows that asset. To receive an asset for the first time, create an invoice without an asset ID, and the sender chooses the asset when paying. Or import the asset's verified contract first, and name the asset in the invoice. SDKs differ in the kind they create by default: see the [quickstart overview](/getting-started/quickstart/overview#how-rgb-transfers-work).
 
 Invoices expire. Create a new one for each payment.
 
@@ -69,6 +69,6 @@ RGB assets can move on-chain (each transfer anchored by a Bitcoin transaction) o
 
 ## Next steps
 
-- [RLN Quick Start](/rgb-lightning-node/quickstart) — launch a node and move RGB USDT.
+- [RLN Quick Start](/rgb-lightning-node/quickstart) — launch a node and transfer a test RGB asset.
 - [Quickstart Overview](/getting-started/quickstart/overview) — the same flow through the Utexo SDK.
 - [Glossary](/getting-started/glossary) — definitions of every term above.
