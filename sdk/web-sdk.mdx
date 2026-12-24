@@ -13,7 +13,7 @@ The current engine has **no Lightning / RLN backend**. The former RLN constructo
 Use a browser with WebAssembly and IndexedDB, an ESM bundler, an HTTP Esplora indexer, and a protocol 1.0 RGB proxy.
 
 ```bash
-npm install @utexo/rgb-sdk@latest @utexo/rgb-sdk-core@latest @utexo/rgb-sdk-web@latest
+npm install @utexo/rgb-sdk@1.0.0-beta.17 @utexo/rgb-sdk-core@1.0.0-beta.15 @utexo/rgb-sdk-web@1.0.0-beta.23
 ```
 
 The WASM loader resolves `rgb_lib_wasm_bindings_bg.wasm` relative to its JavaScript module. The bundler must serve that asset, or the application must provide `wasmUrl`.
@@ -96,7 +96,7 @@ Browser wallets require Esplora over HTTP(S). They cannot use an Electrum `ssl:/
 | `utexo` | `https://dev.esplora-01.mint.utexo.com` | `rpcs://dev.rgb-proxy.utexo.com/json-rpc` |
 | `mainnet` | `https://esplora-01.mint.utexo.com` | `rpcs://rgb-proxy.utexo.com/json-rpc` |
 
-The engine applies these defaults automatically. For `regtest` and `signet_custom`, supply `indexerUrl` and `proxyEndpoint`. Configure `evmRpcUrls` for the chain that issued the BFA asset. Services called by the browser must permit the application's origin through CORS.
+`utexo` selects Utexo's Dev services. They can change or be reset without notice, so use `signet` for your tests. The engine applies these defaults automatically. For `regtest` and `signet_custom`, supply `indexerUrl` and `proxyEndpoint`. Configure `evmRpcUrls` for the chain that issued the BFA asset. Services called by the browser must permit the application's origin through CORS.
 
 ## On-chain Methods
 
@@ -110,6 +110,7 @@ The engine applies these defaults automatically. For `regtest` and `signet_custo
 | Sending | `onchainSend({ invoice, assetId?, amount?, feeRate?, minConfirmations?, witnessData?, donation?, skipSync? })`, `onchainSendBatch({ recipients, feeRate, ... })` |
 | History | `listTransfers(assetId?)`, `listTransactions(options?)` |
 | Settlement | `refresh(options?)`, `refreshWallet()`, `syncWallet()`, `failTransfers(params)` |
+| Maintenance | `checkIndexerUrl(url)`, `deleteTransfers(params?)`, `drainTo({ address, feeRate, destroyAssets: true })` (**destroys all RGB assets** in the wallet; use `sendBtc()` for a payment) |
 
 RGB inputs accept `bigint`, decimal strings or safe integer numbers. RGB balances and transfer amounts are `bigint`. BTC amounts use numbers in sats and fee rates use integer sat/vB. `listAssets()` groups assets by schema, including `bfa`. Select USDT on Bitcoin by its expected BFA asset ID rather than its ticker alone.
 
@@ -118,6 +119,10 @@ For contract files, use `wallet.engine.importContract(bytes)` and `wallet.engine
 `refresh()` returns per-transfer outcomes keyed by batch transfer ID. A successful send or one refresh does not establish settlement: refresh both wallets and inspect `listTransfers(assetId)` until the transfer is `Settled` or `Failed`.
 
 For fungible invoices, an explicit send amount overrides the invoice amount. Omit it to pay the amount on the invoice. See [amounts and invoice policies](/sdk/rgb-sdk#amounts-and-invoice-policies) for receiver checks.
+
+<Warning>
+  If a one-step send or burn is interrupted, for example because the user closes the tab, the transaction may already be broadcast while the wallet shows its earlier state. Do not repeat the call. Sync, and check the history and the chain first. For payments that must be recoverable, use `wallet.beginEnd` and save the signed PSBT.
+</Warning>
 
 `wallet.beginEnd` exposes separate preparation and submission for RGB sends, BTC sends, UTXO creation, inflation, and burns. `wallet.psbt` provides `signPsbt()` and `estimateFee()` when signing keys are available. Watch-only wallets can use `beginEnd` with an external signer. See [Transaction Approval](/sdk/rgb-sdk#transaction-approval) for approval, cancellation, and recovery with a saved signed PSBT.
 
@@ -192,7 +197,7 @@ Successful mutations queue VSS uploads, but a successful wallet operation does n
 
 ## Errors and Migration
 
-Read the [IFA and BFA upgrade notes](/sdk/rgb-sdk#migration) before switching schemas. A VSS restore with `overwrite: true` replaces local Web state. Export a local backup first if you need to keep it.
+Read the [IFA and BFA upgrade notes](/sdk/rgb-sdk#migration) before switching schemas. A VSS restore with `overwrite: true` replaces local Web state. Export a local backup first if you need to keep it. On a `VSS_VERSION_CONFLICT`, compare the local and server versions from `getVssBackupInfo()`, and decide which copy is current before you overwrite either one. Do not poll that method: each call downloads the backup.
 
 Use `isEngineError()` from the facade or core to inspect `code` and `operation`. Common failures include `INVALID_CONFIG`, `KEYS_UNAVAILABLE`, `INSUFFICIENT_FUNDS`, `WALLET_INVALID_STATE`, and `UNSUPPORTED_CAPABILITY`.
 

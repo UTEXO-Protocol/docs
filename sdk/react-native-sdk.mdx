@@ -18,7 +18,7 @@ The package supports **on-chain operations only**. It has no Lightning / RLN bac
 - A Bitcoin indexer and a protocol 1.0 RGB proxy
 
 ```bash
-npm install @utexo/rgb-sdk@latest @utexo/rgb-sdk-core@latest @utexo/rgb-sdk-rn@latest
+npm install @utexo/rgb-sdk@1.0.0-beta.17 @utexo/rgb-sdk-core@1.0.0-beta.15 @utexo/rgb-sdk-rn@1.0.0-beta.48
 npm install react-native-get-random-values buffer
 cd ios && pod install
 ```
@@ -109,7 +109,7 @@ await wallet.goOnline({
 | `utexo` | `https://dev.esplora-01.mint.utexo.com` | `rpcs://dev.rgb-proxy.utexo.com/json-rpc` |
 | `signet` | `https://sandbox.esplora-01.mint.utexo.com` | `rpcs://sandbox.rgb-proxy.utexo.com/json-rpc` |
 
-The engine applies these defaults automatically. `signet` selects the public Signet endpoints and `utexo` selects Dev. The platform package exports `DEFAULT_INDEXER_URLS` and `DEFAULT_TRANSPORT_ENDPOINTS`. For `regtest` and `signet_custom`, configure both endpoints and keep a separate wallet directory for each deployment.
+The engine applies these defaults automatically. `signet` selects the public Signet endpoints. `utexo` selects Utexo's Dev services, which can change or be reset without notice. The platform package exports `DEFAULT_INDEXER_URLS` and `DEFAULT_TRANSPORT_ENDPOINTS`. For `regtest` and `signet_custom`, configure both endpoints and keep a separate wallet directory for each deployment.
 
 ## Wallet Methods
 
@@ -126,6 +126,10 @@ These methods are available through the facade as well as directly on `RgbLibRn`
 | History | `listTransfers(assetId?)`, `listTransfersByTxid(txid)`, `listTransactions(options?)`, `listTransactionsByTxid(txid)` |
 | Settlement | `refresh(options?)`, `refreshWallet()`, `syncWallet()`, `failTransfers(params)` |
 | Maintenance | `drainTo({ address, feeRate, destroyAssets: true })` (destroys RGB assets), `deleteTransfers(params?)` |
+
+<Warning>
+  `drainTo()` spends every output in the wallet, including those that hold RGB assets, and destroys those assets. Use `sendBtc()` for a Bitcoin payment.
+</Warning>
 
 `listAssets()` groups assets into `nia`, `cfa`, `ifa`, `uda`, and `bfa`. RGB inputs accept `bigint`, decimal strings or safe integer numbers. RGB balances and transfer amounts are `bigint`. BTC amounts are numbers in sats. Fee rates are integer sat/vB. `refresh()` reports changes keyed by batch transfer ID; `refreshWallet()` returns no result. `syncWallet()` synchronizes chain state rather than completing an RGB transfer by itself.
 

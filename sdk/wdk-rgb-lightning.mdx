@@ -90,7 +90,7 @@ Default export. Construct with a BIP-39 mnemonic (or `Uint8Array` seed) and conf
 ```typescript
 const account = await manager.getAccount(0);
 
-await account.unlock({
+const unlockRequest = {
   ldk_chain_sync: {
     mode: 'TransactionSync',
     config: { indexer_url: 'tcp://localhost:50001' },
@@ -99,7 +99,8 @@ await account.unlock({
   proxy_endpoint: 'rpc://localhost:3000/json-rpc',
   announce_addresses: [],
   announce_alias: 'my-node',
-});
+};
+await account.unlock(unlockRequest);
 ```
 
 `ldk_chain_sync` sets the node's chain backend: `{ mode: 'TransactionSync', config: { indexer_url } }` for an Esplora or Electrum indexer, or `{ mode: 'BlockSync', config: { bitcoind_rpc_username, bitcoind_rpc_password, bitcoind_rpc_host, bitcoind_rpc_port } }` for bitcoind. `indexer_url` is the RGB wallet's indexer and is also valid alongside `BlockSync`. `proxy_endpoint` is the RGB transport. To validate the bridge events of a compatible BFA test asset, also pass `eth_rpc_url` for the chain with the bridge contract. Setting it does not make this version compatible with the published USDT on Bitcoin assets.
@@ -290,7 +291,7 @@ VSS replicates RLN's LDK and wallet KV state. It does not replicate the VLS sign
 | `payLightningAddress(addr, amountMsat)` | Pay a Lightning Address |
 | `requestLspRgbDeposit(args)` / `payRgbViaLsp(args)` | RGB deposit / pay via the LSP |
 
-`createLsp()` without arguments reads the peer from `lspBaseUrl`. The manager in [Configuration](#configuration) does not set it, so create one that does:
+`createLsp()` without arguments reads the peer from `lspBaseUrl`. The manager in [Configuration](#configuration) does not set it, so create one that does. `mnemonic` is your test wallet's mnemonic, and `assetId` is an RGB asset that both sides know:
 
 ```typescript
 const manager = new WalletManagerRgbLightning(mnemonic, {
@@ -301,7 +302,7 @@ const manager = new WalletManagerRgbLightning(mnemonic, {
   virtualPeerPubkeys: ['<LSP_NODE_ID>'], // for APay
 });
 const account = await manager.getAccount(0);
-await account.unlock(unlockRequest); // as in the example above
+await account.unlock(unlockRequest); // the request from the Classes section
 
 const lsp = await account.createLsp();
 await lsp.connect();
@@ -319,8 +320,8 @@ await lsp.awaitReceiveSettlement(lnInvoice);
 
 | Method | Description |
 |---|---|
-| `transfer({ recipient, amount, token?, feeRate?, witnessData? })` | Supports on-chain BTC addresses and RGB invoices. BOLT11 and LN pubkey routing is WIP/testing-only. `token` is an RGB asset id. Amounts are asset base units for RGB invoices, satoshis for BTC addresses, and msats for experimental Lightning routes. Witness RGB invoices require `witnessData.amountSats` |
-| `quoteTransfer(options)` / `quoteSendTransaction(tx)` | Fee quote. For an RGB transfer, a fee of `0n` means that the fee is not known, not that it is free |
+| `transfer({ recipient, amount, token?, feeRate?, witnessData? })` | Supports on-chain BTC addresses and RGB invoices. BOLT11 and LN pubkey routing is WIP/testing-only. `token` is an RGB asset id. Amounts are asset base units for RGB invoices, satoshis for BTC addresses, and msats for experimental Lightning routes. Witness RGB invoices require `witnessData.amountSats`. For an RGB transfer, the returned `fee` is always `0n`, because the node does not report it. It does not mean that the transfer is free |
+| `quoteTransfer(options)` / `quoteSendTransaction(tx)` | Fee estimate, for a typical transaction size |
 | `getTransactionReceipt(hash)` | Receipt, or `null` if pending/unknown |
 | `sign(message)` / `verify(message, signature)` | Lightning message sign/verify |
 | `toReadOnlyAccount()` | Cached query-only account (`Promise`). No signing, channels, VSS recovery, or LSP credentials |

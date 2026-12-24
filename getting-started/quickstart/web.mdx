@@ -18,7 +18,7 @@ This guide uses the default Utexo Esplora and RGB proxy on Bitcoin Signet. The b
 ## Step 1: Install and Configure the Bundler
 
 ```bash
-npm install @utexo/rgb-sdk@latest @utexo/rgb-sdk-core@latest @utexo/rgb-sdk-web@latest
+npm install @utexo/rgb-sdk@1.0.0-beta.17 @utexo/rgb-sdk-core@1.0.0-beta.15 @utexo/rgb-sdk-web@1.0.0-beta.23
 ```
 
 For Vite:
@@ -48,6 +48,8 @@ await saveMnemonicSecurely(keys.mnemonic);
 
 ## Step 3: Create the Engine and Facade
 
+By default, the Web engine uploads an encrypted backup to Utexo's [development VSS server](/sdk/web-sdk#vss) after each change, and nothing guarantees that this server keeps it. Tell your users, or set `vssUrl` to your own server. The example turns uploads off with `vssUrl: null`, so keep your own backup.
+
 ```javascript
 import { UTEXOWallet } from '@utexo/rgb-sdk';
 import { RgbLibWeb } from '@utexo/rgb-sdk-web';
@@ -60,6 +62,7 @@ const wallet = new UTEXOWallet({
     indexerUrl: 'https://sandbox.esplora-01.mint.utexo.com',
     proxyEndpoint: 'rpcs://sandbox.rgb-proxy.utexo.com/json-rpc',
     evmRpcUrls: { '42161': 'https://arb1.arbitrum.io/rpc' },
+    vssUrl: null,
   }),
 });
 
@@ -68,7 +71,7 @@ await wallet.init();
 
 `init()` loads WASM and opens local wallet state. Network operations connect automatically; `unlock(params)` or `goOnline(params)` connects explicitly. Configure the sender with the same network services and its own keys and IndexedDB profile.
 
-The `dataDir` value is an IndexedDB prefix, not a filesystem path. Use it consistently when reopening. The EVM RPC validates BFA mint locks on Arbitrum. Browser access to all configured services requires compatible CORS settings. By default Web queues encrypted backups to the [development VSS server](/sdk/web-sdk#vss) after changes. Set `vssUrl: null` to disable uploads.
+The `dataDir` value is an IndexedDB prefix, not a filesystem path. Use it consistently when reopening. The EVM RPC validates BFA mint locks on Arbitrum. Browser access to all configured services requires compatible CORS settings.
 
 ## Step 4: Fund and Prepare the Receiver
 
