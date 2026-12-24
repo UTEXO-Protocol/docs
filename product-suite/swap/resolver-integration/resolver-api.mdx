@@ -103,11 +103,11 @@ The `POST` request contains `intent_id`, `chain`, and `address_type`. `chain` is
 
 ## Bitcoin deposit PSBT callback
 
-The `POST` request contains `intent_id`, `quote_id`, `protocol_pub_key`, `user_address`, `user_pub_key`, `secret_hash`, and `deadline`.
+The `POST` request contains `intent_id`, `quote_id`, `protocol_pub_key`, `user_address`, `secret_hash`, `deadline`, and usually `user_pub_key`.
 
 `secret_hash` is double SHA-256. `deadline` is a Unix timestamp in seconds. The request has no `deposit_type` field.
 
-Utexo also calls this endpoint for a Bitcoin **user transfer**, to learn the HTLC address that the user will pay. `user_pub_key` can then be missing. When it is, return a PSBT with **no inputs** and only the outputs of the lock. The rest of this section applies when `user_pub_key` is set.
+Utexo also calls this endpoint for a Bitcoin **user transfer**, to learn the HTLC address that the user will pay. `user_pub_key` can then be missing. When it is, skip the input selection below and return a PSBT with **no inputs**. The HTLC lock must still be output `1`, after the output at index `0`, as in the [output table](/product-suite/swap/resolver-integration/bitcoin-settlement#outputs). A user transfer is always escrowed, so the response still needs all three Taproot metadata fields.
 
 Select the user's inputs from UTXOs at `user_address`. Use `user_pub_key` as the Taproot internal key only for a P2TR `user_address`. If the UTXO provider supplies Taproot spend data, keep the internal key from that data. See [PSBT fields by input type](/product-suite/swap/resolver-integration/bitcoin-settlement#psbt-inputs).
 
