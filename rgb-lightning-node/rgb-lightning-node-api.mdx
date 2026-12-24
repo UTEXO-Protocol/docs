@@ -16,9 +16,9 @@ Each node has a unique endpoint URL visible on its dashboard page (`/nodes/{node
 ```bash
 curl -X POST \
   -H "Content-type: application/json" \
-  -H "Authorization: Bearer <CLOUD_API_TOKEN>" \
+  -H "Authorization: Bearer ${CLOUD_API_TOKEN}" \
   -d '{"ticker": "TESTC", "name": "TestCoin", "amounts": [666], "precision": 0}' \
-  https://{userId}.thunderstack.org/nodes/{userId}/{nodeId}/issueassetnia
+  "https://node-api.thunderstack.org/${USER_ID}/${NODE_ID}/issueassetnia"
 ```
 
 ### Base URL — self-hosted

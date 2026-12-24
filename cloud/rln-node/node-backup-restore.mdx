@@ -18,7 +18,7 @@ nodes/{nodeId}/backup
 
 If no backup has been previously created, the page displays a **Create Backup** button.
 
-Clicking the button triggers an AWS Lambda function that communicates with the node's `/backup` API endpoint. Once the backup is successfully created, it is automatically uploaded to an Amazon S3 bucket.
+Clicking the button triggers an AWS Lambda function that communicates with the node's `/backup` API endpoint. The node creates a backup only while it is locked, and it needs the node password. When the backup is created, it is uploaded to an Amazon S3 bucket. Check that the download works before you rely on it.
 
 ### 3. Download the Backup
 

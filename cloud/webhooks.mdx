@@ -64,7 +64,7 @@ This returns the public key for verifying the signatures of your account's webho
 
 ### Step 2: Validate the Signature
 
-Use the public key to verify the `X-Utexo-Signature` header on each incoming request.
+Use the public key to verify the `X-Utexo-Signature` header on each incoming request. Ask Utexo for the signature algorithm, the encoding and the exact bytes that are signed. Verify the raw request body, before you parse it.
 
 ### Step 3: Validate the Payload
 

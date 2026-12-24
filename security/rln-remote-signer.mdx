@@ -61,6 +61,15 @@ cargo build --release --locked --features remote-signer,vss
 ```
 
 <Steps>
+  <Step title="Print the signer identity">
+    Do this **before** you start the daemon. The daemon locks its state directory, so the command fails while the daemon runs. Leave `RUST_LOG` unset, because log lines go to the same output.
+
+    ```sh
+    rln-signer-daemon --seed-file /secure/signer/seed.hex --network bitcoin --print-bootstrap > bootstrap.json
+    ```
+
+    This writes the signer's bootstrap identity as JSON and exits. It contains no secret. Copy `bootstrap.json` to the node host. The command generates a new seed (file mode `0600`) if `--seed-file` does not exist.
+  </Step>
   <Step title="Start the daemon">
     ```sh
     rln-signer-daemon \
@@ -68,7 +77,7 @@ cargo build --release --locked --features remote-signer,vss
       --network bitcoin \
       --listen-addr 127.0.0.1:9737
     ```
-    A new seed is generated (file mode `0600`) if `--seed-file` does not exist. The daemon keeps its VLS state in `--data-dir` (default: a `signer-db` directory next to the seed file). **Persist this directory** — it is what lets a restarted daemon keep signing for existing channels.
+    Use the same seed file. The daemon keeps its VLS state in `--data-dir` (default: a `signer-db` directory next to the seed file). **Persist this directory** — it is what lets a restarted daemon keep signing for existing channels.
 
     `--network` accepts `bitcoin`, `testnet`, `signet`, or `regtest`.
   </Step>
@@ -82,12 +91,6 @@ cargo build --release --locked --features remote-signer,vss
 
     The file must be readable only by its owner. If the node's copy does not match the daemon's token, the daemon rejects the connection and the node reports that its `remote-signer-auth-token` does not match.
   </Step>
-  <Step title="Print the signer identity">
-    ```sh
-    rln-signer-daemon --seed-file /secure/signer/seed.hex --network bitcoin --print-bootstrap > bootstrap.json
-    ```
-    This writes the daemon's bootstrap identity as JSON and exits. It contains no secret. Copy `bootstrap.json` to the node host. Do not confuse it with the auth token from the previous step.
-  </Step>
   <Step title="Start the node pointing at the daemon">
     ```sh
     rgb-lightning-node dataldk0/ \
@@ -100,7 +103,7 @@ cargo build --release --locked --features remote-signer,vss
     ```
   </Step>
   <Step title="Initialize external-signer mode">
-    Send the `bootstrap.json` from step 3 to the locked node:
+    Send the `bootstrap.json` from step 1 to the locked node:
     ```sh
     curl -X POST http://localhost:3001/initexternalsigner \
       -H "Authorization: Bearer <ADMIN_TOKEN>" \
