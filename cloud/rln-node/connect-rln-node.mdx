@@ -47,9 +47,12 @@ Replace the paths and endpoint with the values from your `/connect` page.
 API token authentication is simpler to use for programmatic integrations.
 
 ```bash
-export CLOUD_API_TOKEN=<your_token>
-curl -H 'Authorization: Bearer ${CLOUD_API_TOKEN}' \
-  https://node-api.thunderstack.org/<user_id>/<node_id>
+export CLOUD_API_TOKEN="your-token"
+export USER_ID="your-user-id"
+export NODE_ID="your-node-id"
+
+curl -H "Authorization: Bearer ${CLOUD_API_TOKEN}" \
+  "https://node-api.thunderstack.org/${USER_ID}/${NODE_ID}/nodeinfo"
 ```
 
 To obtain a `CLOUD_API_TOKEN`, see [Create API Token](/access-token-authorization/create-api-token).
