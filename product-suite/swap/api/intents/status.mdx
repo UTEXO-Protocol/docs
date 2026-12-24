@@ -84,10 +84,11 @@ This endpoint returns the status without the swap details. `decline_details` app
 | `Fulfilled` | The user has received the target token on the destination network. |
 | `Expired` | The swap passed its fulfillment deadline. |
 | `RefundRequested` | A refund has been requested for this intent. |
+| `ManualRefundRequired` | The deposit arrived after its deadline and must be refunded manually. |
 | `Refunded` | Tokens have been refunded to the user. |
 | `AwaitingBroadcast` | A broadcast intent is waiting for the user to fund it and report the transaction. |
 | `Lapsed` | The intent deadline passed before approval handling or user funding completed. |
 
 ## Fee records
 
-`fees` contains the intent's affiliate fee records. Each record includes `intent_id`, `sub_affiliate_id`, `fee_bps`, `network_id`, `token`, `fee_amount_lots`, `fee_amount_decimals`, and `status`. Fee status is `Created`, `ToSettle`, `Cancelled`, or `Settled`.
+`fees` contains the intent's affiliate fee records. Each record includes `intent_id`, `sub_affiliate_id`, `fee_bps`, `network_id`, `token`, `fee_amount_lots`, `fee_amount_decimals`, and `status`. Fee status is `Created`, `ToSettle`, `Cancelled`, or `Settled`. A `sub_affiliate_id` of `protocol` is the Utexo swap fee. The status-only endpoint does not return `fees`. See [Track fees](/product-suite/swap/development/affiliate-fees#track-fees) for an example and the meaning of each status.
