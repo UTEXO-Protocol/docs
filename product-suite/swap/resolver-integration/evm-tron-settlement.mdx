@@ -11,7 +11,7 @@ Utexo supports four settlement paths on EVM:
 - Single-chain atomic swap
 - Fast refund
 
-In the permit flow, users sign Permit2 approvals and the resolver broadcasts the deposit. In the user-broadcast flow, the user broadcasts the source transaction. The resolver broadcasts fulfillment and withdrawal transactions.
+In the permit flow, users sign Permit2 approvals and the resolver broadcasts the deposit. In the user-broadcast flow, the user broadcasts the source transaction. In the [user-transfer flow](/product-suite/swap/resolver-integration/overview#user-transfer-flow), the user sends tokens to a predicted escrow address (`predictDepositAddress`), the resolver signs the escrow order, and the escrow is then deployed over the funds with `depositPrefunded`. The resolver broadcasts fulfillment and withdrawal transactions.
 
 ## Onboarding
 
@@ -52,15 +52,21 @@ function dexSwap(
 	uint256 inputAmount,
 	bytes data
 ) external returns (uint256 amount);
+
+function refundDirectTransfer(
+	address token,
+	uint256 amount
+) external returns (uint256 refundedAmount);
 ```
 
-The protocol verifies that its own ERC-20 balance increased by exactly the amount returned by `IExecutor`.
+All four functions are required. The protocol verifies that its own ERC-20 balance increased by exactly the amount returned by `IExecutor`.
 
 ### Method responsibilities
 
 - `fulfill` transfers between `minAmount` and `maxAmount` to the caller and returns the actual transferred amount.
 - `swap` receives input tokens already transferred to the Executor and returns a bounded output to `EscrowRouter`.
 - `dexSwap` uses only deposited user tokens with non-empty routing `data`.
+- `refundDirectTransfer` returns the tokens of a direct deposit. It must transfer exactly `amount` of `token` to the caller, `EscrowRouter`, so keep enough of the token available for refunds.
 
 <Warning>
   `dexSwap` must trade the deposited user tokens through the DEX. Do not fund the output from your own treasury liquidity.
@@ -80,7 +86,19 @@ The protocol deploys a Fulfillment contract once per resolver per destination ch
     `EscrowRouter.deposit` deploys a deterministic CREATE2 proxy and transfers the user's input tokens into it using Permit2.
   </Step>
   <Step title="Fulfill">
-    On the destination chain, the resolver's Executor `fulfill` pays the user the destination amount within `[minAmount, maxAmount]`.
+    On the destination chain, an authorized caller calls the Fulfillment contract:
+
+    ```solidity
+    function fulfill(
+    	FulfillmentRequest calldata request,
+    	bytes calldata signature,
+    	address signer,
+    	uint256 resolverMaxAmount,
+    	bytes calldata resolverData
+    ) external;
+    ```
+
+    It calls your Executor's `fulfill`, which transfers the tokens **to the Fulfillment contract**, not to the user. The amount must be at least `request.minAmount` and at most the lower of `request.maxAmount` and `resolverMaxAmount`. The contract checks its balance, then pays the user, and unwraps the token first when the user receives the native coin. If the Executor pays the user directly, the call reverts.
   </Step>
   <Step title="Withdraw">
     After Utexo verifies fulfillment and reveals the secret, the resolver withdraws from the source-chain escrow.
@@ -105,7 +123,7 @@ The withdraw address must belong to the same whitelisted resolver as `order.reso
 
 ## Cross-chain swap with DEX
 
-Source-chain deposit transfers the user's input token to the Executor, calls `dexSwap`, validates the output against the declared bounds, and locks the resulting `tokenOut` in the proxy. The follow-on Order then uses `tokenOut` and `minAmountOut` on the destination.
+Source-chain deposit transfers the user's input token to the Executor, calls `dexSwap`, validates the output against the declared bounds, and locks the resulting `tokenOut` in the proxy. The source escrow order is for `tokenOut` and the amount actually received, which is at least `minAmountOut`. The destination payment is separate: its token and bounds come from the fulfillment request.
 
 ## Single-chain atomic swap
 

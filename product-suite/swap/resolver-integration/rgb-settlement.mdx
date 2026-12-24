@@ -4,9 +4,13 @@ description: "Build lock templates, fulfill swaps, and claim or refund RGB USDT 
 sidebarTitle: "RGB USDT"
 ---
 
+<Note>
+  RGB USDT routes are not generally available yet. Agree the route and the library versions with Utexo before you build this integration.
+</Note>
+
 An RGB USDT source swap locks the RGB allocation at a Bitcoin HTLC output. The resolver supplies the lock template, fulfills the destination payment, and claims the allocation after fulfillment.
 
-Use an RGB wallet that can accept consignments and color HTLC spends. The RFQ integration uses `rgb-lib` methods `psbt_op_prepare`, `psbt_op_apply`, and `psbt_op_abort` for external HTLC spends.
+Use an RGB wallet that can accept consignments and color HTLC spends. The steps below name `rgb-lib` methods for external HTLC spends, such as `psbt_op_prepare`, `psbt_op_apply` and `psbt_op_abort`. Public `rgb-lib` releases do not include these methods, up to `0.3.0-beta.9`, so treat the names as placeholders for the prepare, apply and abort steps. Get the exact calls and the wallet build from Utexo before you implement them.
 
 ## Build the lock template
 
@@ -30,7 +34,7 @@ After `UserDepositConfirmed`, deliver the destination asset and report the fulfi
 
 After fulfillment, retrieve the revealed secret and spend the HTLC into a witness receive output owned by your RGB wallet.
 
-1. Fetch the lock consignment with `fetch_consignment_by_recipient_id_unchecked`.
+1. Decode the lock consignment from the base64 `rgb_lock_consignment` field of `UserDepositConfirmed`.
 2. Check that its transaction ID and output index match the confirmed lock. Import it with `accept_transfer_from_consignment_unchecked` and an `ExpectedTransfer` for the exact asset, schema, and amount.
 3. Check the HTLC allocation with `contract_assignments_for_outpoints`.
 4. Create a witness receive destination in your wallet.
@@ -52,6 +56,6 @@ The HTLC is not a wallet UTXO. Accept its consignment before you inspect the all
 
 ## Handle a refund
 
-If fulfillment does not complete, stop fulfillment attempts when a refund begins. The protocol spends the timelock refund leaf after the deadline or uses the cooperative fast-refund path. An RGB refund also needs a consignment that moves the allocation back to the user.
+If fulfillment does not complete, stop fulfillment attempts when a refund begins. The protocol spends the timelock refund leaf after the deadline or uses the cooperative fast-refund path. An RGB refund also needs a consignment that moves the allocation back to the user, so a confirmed Bitcoin refund transaction does not prove on its own that the user has the RGB asset again. The user's wallet must accept the consignment first. After a timelock refund, agree with Utexo how the asset is returned to the user: the intent has no RGB invoice for it.
 
 For the user's invoice payment, see [Fund an RGB intent](/product-suite/swap/api/intents/approvals/rgb).

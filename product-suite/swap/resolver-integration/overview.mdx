@@ -19,7 +19,7 @@ An **intent** is an off-chain user instruction containing:
 - Slippage tolerance
 - Deadline
 
-An accepted intent produces an on-chain **swap execution record** that both Utexo and the assigned resolver track through settlement.
+Utexo keeps a **swap execution record** for each intent, and verifies the on-chain transactions against it. The record is not itself a transaction: acceptance alone moves no funds.
 
 A **quote** is a resolver's response to a quote callback. Quotes are:
 
@@ -31,6 +31,8 @@ A **quote** is a resolver's response to a quote callback. Quotes are:
 The [quote callback reference](/product-suite/swap/resolver-integration/resolver-api#quote-callback) defines the request and response fields.
 
 ## Lifecycles
+
+The steps depend on the quote's `deposit_type`, `swap_type` and `flow_kind`. Store them with the quote ID.
 
 Signing and settlement differ by chain. The settlement guides cover [EVM and Tron](/product-suite/swap/resolver-integration/evm-tron-settlement), [Solana](/product-suite/swap/resolver-integration/solana-settlement), [Bitcoin](/product-suite/swap/resolver-integration/bitcoin-settlement), and [RGB USDT](/product-suite/swap/resolver-integration/rgb-settlement).
 
@@ -63,6 +65,15 @@ Signing and settlement differ by chain. The settlement guides cover [EVM and Tro
   </Step>
 </Steps>
 
+### Standard direct deposit
+
+A direct deposit has no escrow. The user-authorized transaction moves the source tokens to the resolver.
+
+1. Broadcast and report the deposit, then fulfill and report it, as above.
+2. `FulfillmentConfirmed` ends the swap. There is no `WithdrawReady` and nothing to withdraw.
+
+`FulfillmentConfirmed` and `WithdrawReady` are alternatives. Do not wait for both.
+
 ### Optimized single-chain swap
 
 Report the atomic swap transaction through `POST /v1/intents/{id}/add-swap`. Utexo signals completion with `SwapConfirmed` or `UserSwapConfirmed`.
@@ -73,7 +84,18 @@ Report the atomic swap transaction through `POST /v1/intents/{id}/add-swap`. Ute
 
 ## User-broadcast flow
 
-For user-broadcast intents, the affiliate reports the source transaction. The resolver supplies transaction data through the [Resolver API callback](/product-suite/swap/resolver-integration/resolver-api#user-broadcast-transaction-callback), then fulfills after `DepositConfirmed` / `UserDepositConfirmed`. The `flow_kind` field distinguishes `Permit` and `UserBroadcast`.
+For user-broadcast intents, the affiliate reports the source transaction. The resolver supplies transaction data through the [Resolver API callback](/product-suite/swap/resolver-integration/resolver-api#user-broadcast-transaction-callback), then fulfills after `UserDepositConfirmed`.
+
+## User-transfer flow
+
+In this flow the user sends the source tokens to an address with an ordinary transfer. The deposit is always escrowed.
+
+1. Utexo calls [Swap approval](/product-suite/swap/resolver-integration/resolver-api#swap-approval-callback) before the user gets an address. Your resolver answers whether it commits to the swap.
+2. The user sends the tokens, and the affiliate reports the transaction hash.
+3. On EVM and Tron, Utexo asks you to [sign the escrow order](/product-suite/swap/resolver-integration/resolver-api#escrow-order-signing-callback). On Solana, it asks you to [sign the escrow transaction](/product-suite/swap/resolver-integration/resolver-api#escrow-check-signing-callback). On Bitcoin, Utexo calls your [Bitcoin PSBT callback](/product-suite/swap/resolver-integration/resolver-api#bitcoin-deposit-psbt-callback) when the intent is created, to get the HTLC address, and the user then pays that address.
+4. Fulfill after `UserDepositConfirmed`, then withdraw after `WithdrawReady`.
+
+`flow_kind` is `Permit`, `UserBroadcast` or `UserTransfer`.
 
 ## Resolver responsibilities
 
@@ -82,5 +104,5 @@ For user-broadcast intents, the affiliate reports the source transaction. The re
 - Verify signed webhooks before acting on them.
 - Meet the assigned deposit and fulfillment deadlines.
 - Report transaction hashes in order: deposit, fulfill, then withdraw for standard swaps.
-- Make webhook and API processing idempotent by intent ID.
+- Make webhook and API processing idempotent by **event type and intent ID**, plus the transaction hash where the event has one. Several different events share an intent ID, so do not drop an event only because you have seen its intent before.
 - Never act on an expired or refunded intent.

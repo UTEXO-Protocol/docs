@@ -45,6 +45,7 @@ Lists supported networks. The optional `token` query parameter filters networks 
 | `supports_optimized_swap` | Whether the network supports optimized single-chain swaps. |
 | `icon_url` | Icon asset URL. |
 | `supports_custom_tokens` | If `true`, the token list is not exhaustive and custom tokens may be swapped. |
+| `confirmation_depth` | Number of blocks that must follow an escrow deployment before Utexo treats it as final. |
 
 ### `GET /v1/tokens`
 
@@ -103,7 +104,7 @@ Retrieves an intent. Statuses:
 | `Lapsed` | Intent deadline passed before the required action. |
 | `AwaitingBroadcast` | The user must fund the intent and report the source transaction. |
 
-The response includes `from_chain`, `to_chain`, `from_token`, `to_token`, user addresses, amounts, `quote_id`, `resolver_id`, `affiliate_id`, `flow_kind`, `swap_type`, `deposit_type`, `nonce`, `deadline`, and lifecycle timestamps. `deadline` is an RFC 3339 timestamp. `secret_hash` is not included in this response.
+The response includes `from_chain`, `to_chain`, `from_token`, `to_token`, user addresses, amounts, `quote_id`, `resolver_id`, `affiliate_id`, `flow_kind`, `swap_type`, `deposit_type`, `nonce`, `deadline`, `deposit_deadline`, and lifecycle timestamps. `deadline` is the fulfillment deadline. `deposit_deadline` is the time by which a user's own deposit must be mined and reported; it is not set in the permit flow. Both are RFC 3339 timestamps. `secret_hash` is not included in this response.
 
 ### `GET /v1/intents/status/pending`
 
@@ -127,15 +128,13 @@ Decline applies to the permit flow. Success returns HTTP `200` with an empty bod
 
 ### `POST /v1/intents/{intent_id}/refund`
 
-Refunds the user's locked funds without waiting for the timelock to expire.
+Starts a refund of the user's locked funds without waiting for the timelock to expire. The intent must have a confirmed deposit that is not fulfilled yet. Otherwise the request returns HTTP `404`. An intent that is assigned to another resolver returns HTTP `403` with code `65`.
 
-### `GET /v1/resolvers/stream`
-
-Opens a WebSocket stream for the resolver (HTTP `101 Switching Protocols`). Send the `X-API-Key` header on the upgrade request.
+HTTP `200` means that the refund was accepted, not that it is confirmed. Wait for `RefundConfirmed`. A late deposit with status `ManualRefundRequired` cannot be refunded here: contact Utexo.
 
 ### `GET /v1/intents/{intent_id}/swap`
 
-Retrieves the on-chain execution record for an intent. The response includes `status`, `proxy_address`, transaction hashes for deposit, fulfillment, withdrawal, swap, and refund, intermediate-token data, and lifecycle timestamps.
+Retrieves the execution record for an intent. The response includes `status`, `proxy_address`, transaction hashes for deposit, fulfillment, withdrawal, swap, and refund, intermediate-token data, and lifecycle timestamps.
 
 ## Reporting transactions
 
@@ -156,9 +155,31 @@ The reporting endpoints record source deposits, destination fulfillments, source
 }
 ```
 
-`signature` is required when the destination network is Bitcoin. It is a hex-encoded Ed25519 signature made with the resolver's registered fulfillment key. The signed bytes are the decoded transaction hash followed by the intent UUID's 16 raw bytes, with no separator. The hash bytes stay in the order supplied in `tx_hash`.
+`signature` is required when the destination network is Bitcoin. Check that it is set before you send the request: without it the API returns HTTP `500` with code `3`, and a retry of the same body fails again. It is a hex-encoded Ed25519 signature made with the resolver's registered fulfillment key. The signed bytes are the decoded transaction hash followed by the intent UUID's 16 raw bytes, with no separator. The hash bytes stay in the order supplied in `tx_hash`.
 
 For other destination networks, `signature` is optional. Success returns HTTP `200` with `estimated_verification_time`, an estimate in seconds.
+
+### `POST /v1/intents/{id}/fulfillment-signature`
+
+Refreshes the backend signature of a **Solana** fulfillment transaction, for example when its blockhash expired before you sent it. Call it after the deposit is confirmed and before the intent deadline. It applies to standard swaps with a Solana destination.
+
+1. Build the fulfillment message again with a new blockhash.
+2. Send it hex-encoded:
+
+```json
+{ "cosign_transaction": "<hex-encoded versioned transaction>" }
+```
+
+The response contains the Base58 `fulfillment_signature` for the new message, and the hex-encoded `cosign_transaction`:
+
+```json
+{
+	"fulfillment_signature": "<Base58 signature>",
+	"cosign_transaction": "<hex-encoded versioned transaction>"
+}
+```
+
+Every other signer must sign the new message too. HTTP `400` with code `77` means that the transaction failed validation. HTTP `409` with code `78` means that it cannot be refreshed: an optimized swap, another destination network or status, or a passed deadline.
 
 ### `POST /v1/intents/{id}/add-swap`
 

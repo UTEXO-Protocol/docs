@@ -28,9 +28,11 @@ Utexo sends a `POST` request with these fields:
 | `affiliate_id` | string | Affiliate UUID. |
 | `retail_user_id` | string or null | Retail user identifier. |
 | `user_meta` | JSON value or null | Metadata from the affiliate request. |
-| `affiliate_fees` | object or null | Sub-affiliate IDs mapped to `fee_bps`, `network_id`, and `token`. |
-| `deposit_type` | string | `escrowed`. |
-| `flow_kind` | string | `Permit` or `UserBroadcast`. |
+| `affiliate_fees` | object or null | Fee names, including `protocol`, mapped to `fee_bps`, `network_id`, and `token`. |
+| `deposit_type` | string | `escrowed` or `direct`. `direct` is requested only in the permit flow, from resolvers registered as supporting it. |
+| `flow_kind` | string | `Permit`, `UserBroadcast` or `UserTransfer`. |
+
+Store `deposit_type` with your quote ID. Some later callbacks need it but do not repeat it.
 
 The callback uses `source_amount` and `slippage_tolerance_bps`. The affiliate quote endpoint uses `amount` and `slippage_bps`.
 
@@ -59,9 +61,12 @@ The callback uses `source_amount` and `slippage_tolerance_bps`. The affiliate qu
 }
 ```
 
-Lot amounts are decimal integer strings. `expiry` is a Unix timestamp in milliseconds. The USD fields accept numeric strings or JSON numbers and default to `0` when omitted.
+Lot amounts are decimal integer strings. `expiry` is a Unix timestamp in milliseconds. Send the USD fields as numeric **strings**, such as `"2000"`. A JSON number is rejected. They default to `0` when they are omitted or `null`.
 
-Each non-null `affiliate_fees` entry includes `fee_bps`, `network_id`, `token`, `fee_amount_lots`, and `fee_amount_decimals`. Intermediate-token bounds are required together when an intermediate token is present.
+Utexo discards a quote that breaks one of these rules:
+
+- **Fees:** return the same fee names as the request, with the same `fee_bps`, `network_id` and `token`, and add `fee_amount_lots` and `fee_amount_decimals` to each. Return `null` or `{}` only when the request had no fees.
+- **Intermediate token:** return all four `intermediate_` fields, decimals included, or none of them.
 
 ### Errors
 
@@ -98,9 +103,11 @@ The `POST` request contains `intent_id`, `chain`, and `address_type`. `chain` is
 
 ## Bitcoin deposit PSBT callback
 
-The `POST` request contains `intent_id`, `quote_id`, `protocol_pub_key`, `user_address`, `user_pub_key`, `secret_hash`, and `deadline`.
+The `POST` request contains `intent_id`, `quote_id`, `protocol_pub_key`, `user_address`, `secret_hash`, `deadline`, and usually `user_pub_key`.
 
 `secret_hash` is double SHA-256. `deadline` is a Unix timestamp in seconds. The request has no `deposit_type` field.
+
+Utexo also calls this endpoint for a Bitcoin **user transfer**, to learn the HTLC address that the user will pay. `user_pub_key` can then be missing. When it is, skip the input selection below and return a PSBT with **no inputs**. The HTLC lock must still be output `1`, after the output at index `0`, as in the [output table](/product-suite/swap/resolver-integration/bitcoin-settlement#outputs). A user transfer is always escrowed, so the response still needs all three Taproot metadata fields.
 
 Select the user's inputs from UTXOs at `user_address`. Use `user_pub_key` as the Taproot internal key only for a P2TR `user_address`. If the UTXO provider supplies Taproot spend data, keep the internal key from that data. See [PSBT fields by input type](/product-suite/swap/resolver-integration/bitcoin-settlement#psbt-inputs).
 
@@ -115,7 +122,7 @@ The response is:
 }
 ```
 
-The three Taproot metadata fields are required for escrowed deposits.
+For an escrowed deposit, all three Taproot metadata fields are required. For a direct deposit, omit all three or set them to `null`. The request does not name the deposit type, so read it from the quote you stored under `quote_id`.
 
 RGB sources use the [user-broadcast transaction callback](#user-broadcast-transaction-callback).
 
@@ -137,8 +144,8 @@ The `POST` request uses these fields:
 | `intermediate_min_amount_out`, `intermediate_max_amount_out` | Decimal integer string or null |
 | `swap_type` | `standard` or `optimized` |
 | `recent_blockhash` | string or null |
-| `deposit_type` | `escrowed` |
-| `flow_kind` | `Permit` or `UserBroadcast` |
+| `deposit_type` | `escrowed` or `direct` |
+| `flow_kind` | `Permit`, `UserBroadcast` or `UserTransfer` |
 
 The response contains a hex-encoded serialized versioned transaction:
 
@@ -156,7 +163,8 @@ The `POST` request contains these fields:
 | --- | --- |
 | `intent_id`, `quote_id`, `affiliate_id` | UUID strings. |
 | `user_source_address`, `user_destination_address`, `refund_address` | User addresses. |
-| `deadline` | RFC 3339 timestamp. |
+| `deadline` | RFC 3339 timestamp of the fulfillment deadline. |
+| `deposit_deadline` | RFC 3339 timestamp by which the user's deposit must be mined and reported. |
 | `nonce` | Integer nonce. |
 | `secret_hash` | Hex-encoded hash. |
 | `psbt_data` | For Bitcoin, an object with `protocol_pub_key` and `user_source_pub_key`. Otherwise, `null`. |
@@ -182,6 +190,69 @@ The response contains `intent_id` and a case-sensitive `calldata` variant. A Bit
 The other variants are `Cosign`, with `transaction`, `recent_blockhash`, and `resolver_deposit_address`, and `EvmLike`, with `transaction` and `resolver_deposit_address`. For `Cosign`, the transaction is hex-encoded serialized Solana data. For `EvmLike`, `transaction` is hex-encoded contract calldata.
 
 For RGB, the resolver returns a `Psbt` template. Utexo derives the witness invoice and returns `deposit_tx_data.RgbLock` to the affiliate. The resolver response has no `RgbLock` variant or `destination_script_hex` field. See [RGB USDT settlement](/product-suite/swap/resolver-integration/rgb-settlement) for the lock template and claim procedure.
+
+## Swap approval callback
+
+Called for a user-transfer intent, before the user gets an address to pay. The `POST` request contains:
+
+| Field | Description |
+| --- | --- |
+| `intent_id`, `quote_id`, `affiliate_id` | UUID strings. |
+| `user_source_address`, `user_destination_address`, `refund_address` | User addresses. |
+| `deadline` | Fulfillment deadline, as a Unix timestamp in **milliseconds**. |
+| `deposit_deadline` | Deposit deadline, as a Unix timestamp in **milliseconds**. |
+
+```json
+{ "approved": true }
+```
+
+Approve only if you can still fulfill the quote at the end of the deposit window. With `false`, intent creation fails with code `75`.
+
+## Escrow order signing callback
+
+Called for a user transfer on EVM and Tron. The `POST` request contains `intent_id` and `order`:
+
+```json
+{
+	"intent_id": "8a2d3f92-2a2b-4e4c-9d8a-3c9f92e4a111",
+	"order": {
+		"nonce": "1",
+		"resolver_deposit": "<resolver deposit address>",
+		"user": "<user address>",
+		"token": "<token address>",
+		"amount": "1000000",
+		"secret_hash": "<hex>",
+		"deadline": "1793700000"
+	}
+}
+```
+
+Check the order against the quote and the approved intent. Then sign it as typed data, EIP-712 on EVM or TIP-712 on Tron, with the key of `resolver_deposit`. The typed-data names are in camel case, unlike the request:
+
+```text
+Order(uint256 nonce,address resolverDeposit,address user,address token,uint256 amount,bytes32 secretHash,uint256 deadline)
+```
+
+| Domain field | EVM | Tron |
+| --- | --- | --- |
+| `name` | `EscrowRouter` | `EscrowRouter` |
+| `version` | `1` | Not in the domain |
+| `chainId` | Chain ID | Chain ID, masked as in [Tron](/product-suite/swap/resolver-integration/evm-tron-settlement#tron) |
+| `verifyingContract` | `EscrowRouter` address | `EscrowRouter` address |
+
+Return the signature:
+
+```json
+{ "signature": "<hex>" }
+```
+
+## Escrow check signing callback
+
+Called for a user transfer on Solana. The `POST` request contains `intent_id`, `quote_id`, and `transaction`: a hex-encoded, serialized versioned transaction that Utexo already signed. It turns the deposit in the vault into an escrow for your resolver. Check it, sign its message with the resolver deposit authority, and return only the signature, in **Base58**, not hex:
+
+```json
+{ "signature": "<Base58 signature>" }
+```
 
 ## Fast-refund signing callback
 
