@@ -26,8 +26,8 @@ See the [facade reference](/sdk/rgb-sdk) for the shared API, extensions, and Web
 
 | Package | Startup | RGB send |
 | --- | --- | --- |
-| `@utexo/wdk-wallet-rgb` (Node.js / Bare) | `new WalletManagerRgb(mnemonic, config)`, then `getAccount()`; `connect()` after offline startup | `sendRgbInvoice({ operationId, invoice, assetId, amount, feeRate })` |
-| `@utexo/rgb-sdk` (facade for React Native / Web) | `new UTEXOWallet({ engine })`, then `init()`; supply a `RgbLibRn` or `RgbLibWeb` engine | `onchainSend()` |
+| `@utexo/wdk-wallet-rgb` (Node.js / Bare) | `const manager = new WalletManagerRgb(mnemonic, config)`, then `await manager.getAccount()` | `transfer({ token, recipient, amount, feeRate })` |
+| `@utexo/rgb-sdk` (facade for React Native / Web) | `new UTEXOWallet({ engine })`, with `RgbLibRn` or `RgbLibWeb`, then `init()` | `onchainSend()` |
 | `@utexo/rgb-sdk-rn` (React Native engine) | `new RgbLibRn(params, keys)`, then `init()` | `onchainSend()` |
 | `@utexo/rgb-sdk-web` (browser engine) | `new RgbLibWeb(config)`, then `init()` | `onchainSend()` |
 
@@ -42,7 +42,7 @@ Import `UTEXOWallet` from `@utexo/rgb-sdk`. The React Native and Web engines can
 3. Both wallets refresh while consignments are exchanged and Bitcoin confirmations accumulate.
 4. The receiver checks transfer status and its asset balance after settlement.
 
-Blinded receives need prepared RGB UTXOs on the receiver. Witness receives use a new output funded by the sender, with `witnessData.amountSat` in the facade API or `witnessAmountSats` in WDK.
+Blinded receives need prepared RGB UTXOs on the receiver. Witness receives use a new output funded by the sender, with `witnessData.amountSat` in the facade API or `witnessAmountSat` in WDK. The facade defaults to witness invoices and WDK's `receiveAsset()` defaults to blinded invoices.
 
 For transaction and fee review before signing, React Native and Web expose [begin/end operations](/sdk/rgb-sdk#transaction-approval). The one-step send methods sign and submit immediately.
 
@@ -50,7 +50,7 @@ All RGB state is validated client-side. The transport delivers consignments; Bit
 
 ## Asset IDs and Amounts
 
-USDT on Bitcoin uses the **BFA** schema. Both `RgbLibRn` and `RgbLibWeb` group assets by schema, including `listAssets().bfa`. WDK returns a flat array and identifies BFA entries with `schema: 'Bfa'`.
+USDT on Bitcoin uses the **BFA** schema. All three integrations group assets by schema. Read `bfa` from the result of `await wallet.listAssets()`. A WDK group may be `null`.
 
 ```typescript
 // Shared facade API on React Native and Web.
@@ -59,25 +59,24 @@ const asset = bfa.find((item) => item.assetId === expectedAssetId);
 if (!asset) throw new Error('The sender does not hold the expected BFA asset');
 
 const assetId = asset.assetId;
-const oneDisplayUnit = 10 ** asset.precision;
-if (!Number.isSafeInteger(oneDisplayUnit)) throw new Error('Amount exceeds the safe integer range');
+const oneDisplayUnit = 10n ** BigInt(asset.precision);
 ```
 
-Get `expectedAssetId` from authoritative deployment metadata. A ticker alone does not identify an asset. An unknown asset is learned through a validated receive; do not assume a new wallet already lists it.
+For these quickstarts, set `expectedAssetId` to the [Signet sandbox asset ID](/usdt-on-bitcoin/signet). The [mainnet asset](/usdt-on-bitcoin/overview) has a different ID, even though both share a Mint API network ID. A new wallet can learn an asset through a validated receive or a contract import.
 
-React Native and Web invoice and balance APIs use safe JavaScript integers in base units. Their `burn()` method uses an exact decimal string. WDK uses decimal strings or `bigint` for amounts and fee rates. BFA receive validation needs `evmRpcUrls` for the issuing chain.
+Use integer base units for RGB amounts. Inputs accept `bigint`, decimal strings or safe integer numbers. Balances use `bigint`, so convert them to strings before JSON serialization. Set fees in sat/vB. For BFA validation, configure `evmRpcUrls` on React Native and Web or `evmChains` on WDK.
 
 ## Network Selection
 
-The quickstarts retain **public Bitcoin signet** and `rpcs://staging.rgb-proxy.utexo.com/json-rpc`. React Native uses `ssl://stage.electrs-signet.mint.utexo.com:60602`. Browsers require HTTP Esplora, so Web uses `https://mempool.space/signet/api`. Node.js follows the [WDK profile and endpoint requirements](/sdk/wdk-wallet-rgb#configuration).
+All three quickstarts use **Bitcoin signet**. The SDKs default to `https://sandbox.esplora-01.mint.utexo.com` for Esplora and `rpcs://sandbox.rgb-proxy.utexo.com/json-rpc` for RGB transport. The proxy option is `proxyEndpoint` in React Native and Web and `transportEndpoint` in [WDK](/sdk/wdk-wallet-rgb#configuration).
 
-The Web and React Native `utexo` profile points to hosted Dev infrastructure, which is separate from public signet. Match the sender and receiver's network and deployment settings.
+`utexo` selects the Dev services. For a custom signet, use `signet_custom` with your own endpoints. Match both wallets to the same deployment.
 
 ## Backup and Lifecycle
 
 The facade's `destroy()` closes the engine permanently; create a new instance to reopen. React Native additionally exposes `shutdown()` and `reinit()` for the same instance. Manage the session through the facade rather than separately calling its engine's lifecycle.
 
-Back up RGB state as well as the mnemonic. Both engines expose `exportBackup()`. React Native also exports a file with `exportBackupToFile()`, while Web supports byte restore and VSS. Restore only with the engine that produced the backup; see the platform reference for the required restore order.
+Back up RGB state as well as the mnemonic. All three integrations support encrypted backups and VSS. Restore with the same engine and follow its [restore order](/product-suite/sdk#backup-and-restore). Close WDK with `await manager.dispose()`.
 
 ## Lightning Status
 

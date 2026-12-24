@@ -167,6 +167,7 @@
         "group": "USDT on Bitcoin",
         "pages": [
           "usdt-on-bitcoin/overview",
+          "usdt-on-bitcoin/signet",
           "usdt-on-bitcoin/rgb-reference"
         ]
       },

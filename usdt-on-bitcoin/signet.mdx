@@ -1,0 +1,86 @@
+---
+title: "USDT on Bitcoin Signet"
+sidebarTitle: "Signet (Sandbox)"
+description: "The sandbox asset ID, RGB contract file, and Arbitrum One contracts for testing USDT on Bitcoin Signet."
+---
+
+Use this asset to test [Utexo Mint](/product-suite/mint) and RGB transfers on public Bitcoin Signet. The [mainnet asset](/usdt-on-bitcoin/overview) has a different asset ID and contract file.
+
+```text Signet asset ID
+rgb:aLvfTddr-1JFgHMk-eWhCKg4-c3bKHdR-sXDrcGu-umKmTBw
+```
+
+<Warning>
+  Only the Bitcoin side uses a test network. Sandbox deposits lock **real USDT0 on Arbitrum One** and cost ETH for gas. Use Signet BTC for Bitcoin transaction fees.
+</Warning>
+
+## Asset details
+
+| Property | Value |
+| --- | --- |
+| Ticker and name | `USDTBitcoin` |
+| Decimals | 6, so `1000000` is 1 USDT |
+| Network | Bitcoin Signet (`signet` in the SDKs) |
+| Mint API network ID | `827166` |
+| RGB schema | [BFA (`BridgedFungibleAsset`)](/usdt-on-bitcoin/rgb-reference#schema) |
+| Backing | USDT0 locked in the sandbox bridge on Arbitrum One |
+
+Mainnet and Signet share the ticker and Mint API network ID. Before creating an invoice or burning, check that the USDT `smartContractAddress` from [`GET /networks/827166/supported-tokens`](/mint/mint-burn-integration#find-the-network-and-token-ids) matches the Signet asset ID above.
+
+## Add it to your wallet
+
+<Steps>
+  <Step title="Download and verify the Signet contract">
+    Download the [Signet contract file](https://raw.githubusercontent.com/UTEXO-Protocol/docs/main/files/usdt-on-bitcoin/aLvfTddr-1JFgHMk-eWhCKg4-c3bKHdR-sXDrcGu-umKmTBw.rgb) and check its SHA-256 before importing it.
+
+    ```bash
+    curl -fLO https://raw.githubusercontent.com/UTEXO-Protocol/docs/main/files/usdt-on-bitcoin/aLvfTddr-1JFgHMk-eWhCKg4-c3bKHdR-sXDrcGu-umKmTBw.rgb
+    shasum -a 256 aLvfTddr-1JFgHMk-eWhCKg4-c3bKHdR-sXDrcGu-umKmTBw.rgb
+    ```
+
+    The SHA-256 must be `cfe87f2178c1241b2b2e1c219ec5beaf84d5fe9c6e43ca6e12e05217fc978c5c`.
+  </Step>
+  <Step title="Set up a Signet wallet">
+    In [rgb-lib](https://github.com/RGB-Tools/rgb-lib) 0.3.0-beta.9, set `WalletData.bitcoin_network` to `BitcoinNetwork::Signet` and include `AssetSchema::Bfa` in `supported_schemas`. On Signet, leave `allow_reckless_schemas` set to `false`.
+  </Step>
+  <Step title="Import the contract">
+    ```rust
+    wallet.import_contract(
+        "aLvfTddr-1JFgHMk-eWhCKg4-c3bKHdR-sXDrcGu-umKmTBw.rgb".to_string(),
+        vec![],
+    )?;
+    ```
+
+    The wallet can now create invoices for the Signet asset. Importing the contract adds no balance.
+  </Step>
+  <Step title="Set an Arbitrum RPC endpoint">
+    Configure a trusted Arbitrum One RPC endpoint for chain `42161` in `evm_chains`. The wallet needs access to contract state at the latest finalized block to check mints and read the reject list.
+  </Step>
+</Steps>
+
+If you use a [Utexo SDK](/product-suite/sdk#bfa-assets), select `signet` to use the [sandbox indexer and RGB proxy](/getting-started/quickstart/overview#network-selection). Use the asset ID above as `expectedAssetId` in the quickstarts.
+
+## Mint, burn, and transfer
+
+<CardGroup cols={2}>
+  <Card title="Mint and burn" icon="arrows-rotate" href="/mint/getting-started">
+    Lock USDT0 on Arbitrum One to mint on Signet, or burn the Signet asset to release USDT0.
+  </Card>
+  <Card title="Send and receive" icon="code" href="/getting-started/quickstart/overview">
+    Transfer the asset between two Signet wallets using Node.js, React Native, or Web.
+  </Card>
+</CardGroup>
+
+## Contract addresses
+
+The sandbox contracts run on Arbitrum One (chain ID `42161`). Use the bridge proxy address for approvals and deposits.
+
+| Contract | Address |
+| --- | --- |
+| Bridge (proxy) | [`0x763601d961a17eb4cd6afac496cc27b63b0e1aef`](https://arbiscan.io/address/0x763601d961a17eb4cd6afac496cc27b63b0e1aef) |
+| Bridge implementation | [`0x88f342e3da95806e16ba34dab9aa445a727f73de`](https://arbiscan.io/address/0x88f342e3da95806e16ba34dab9aa445a727f73de) |
+| MultisigProxy / Federation | [`0xee7ccb5d0a87374f24c4c88b49db505df4072e5f`](https://arbiscan.io/address/0xee7ccb5d0a87374f24c4c88b49db505df4072e5f) |
+| CommissionManager | [`0x48653c3640b88edfacfe28804bae2fb0b7899343`](https://arbiscan.io/address/0x48653c3640b88edfacfe28804bae2fb0b7899343) |
+| Reject list | [`0xcc1a2dbf88b244a57013712555c5ddfb975fd884`](https://arbiscan.io/address/0xcc1a2dbf88b244a57013712555c5ddfb975fd884) |
+
+If you integrate through the [Mint API](/product-suite/mint-api-reference), check that `bridgeContract` for Arbitrum One in `GET /networks` matches the sandbox bridge proxy before approving a deposit.
