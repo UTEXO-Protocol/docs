@@ -16,7 +16,8 @@ Each node has a unique endpoint URL visible on its dashboard page (`/nodes/{node
 ```bash
 curl -X POST \
   -H "Content-type: application/json" \
-  -d '{"ticker": "USDT", "name": "Tether", "amounts": [666], "precision": 0}' \
+  -H "Authorization: Bearer <CLOUD_API_TOKEN>" \
+  -d '{"ticker": "TESTC", "name": "TestCoin", "amounts": [666], "precision": 0}' \
   https://{userId}.thunderstack.org/nodes/{userId}/{nodeId}/issueassetnia
 ```
 
@@ -28,13 +29,19 @@ The API listens on the port passed to `--daemon-listening-port` (default `3001`)
 curl -X POST \
   -H "Content-type: application/json" \
   -H "Authorization: Bearer <TOKEN>" \
-  -d '{"ticker": "USDT", "name": "Tether", "amounts": [666], "precision": 0}' \
+  -d '{"ticker": "TESTC", "name": "TestCoin", "amounts": [666], "precision": 0}' \
   http://localhost:3001/issueassetnia
 ```
 
+These examples issue a test asset. An asset you issue yourself is not USDT on Bitcoin, whatever its ticker. USDT on Bitcoin is identified by its [asset ID](/usdt-on-bitcoin/overview).
+
 ## Available Endpoints
 
-The node exposes the following REST endpoints, all using `POST` unless noted:
+These are the main REST endpoints, all using `POST` unless noted. The [OpenAPI specification](https://utexo-protocol.github.io/rgb-lightning-node) has the full list.
+
+<Note>
+  On mainnet, the channel, peer, Lightning payment and swap endpoints return HTTP `403` (`LightningUnsupportedOnMainnet`). In [external-signer mode](/security/rln-remote-signer#what-changes-in-external-signer-mode), issuance, `/inflate`, `/backup` and `/restore` are not available.
+</Note>
 
 ### Wallet & Balances
 
@@ -45,6 +52,7 @@ The node exposes the following REST endpoints, all using `POST` unless noted:
 | `/assetbalance` | POST | Get RGB asset balance |
 | `/listunspents` | POST | List unspent outputs |
 | `/createutxos` | POST | Create UTXOs for RGB use |
+| `/sendbtc` | POST | Send BTC on-chain |
 
 ### Asset Management
 
@@ -53,6 +61,10 @@ The node exposes the following REST endpoints, all using `POST` unless noted:
 | `/issueassetnia` | POST | Issue a NIA (non-inflatable) asset |
 | `/issueassetcfa` | POST | Issue a CFA (collectible) asset |
 | `/issueassetuda` | POST | Issue a UDA (unique digital asset) |
+| `/issueassetifa` | POST | Issue an IFA (inflatable) asset |
+| `/inflate` | POST | Increase the supply of an IFA asset |
+| `/burn` | POST | Burn a BFA asset |
+| `/getconsignment` | POST | Export the consignment of a transfer or burn |
 | `/listassets` | POST | List all RGB assets |
 | `/assetmetadata` | POST | Get metadata for an asset |
 | `/getassetmedia` | POST | Retrieve asset media |
@@ -117,8 +129,13 @@ The node exposes the following REST endpoints, all using `POST` unless noted:
 | `/unlock` | POST | Unlock node with password |
 | `/lock` | POST | Lock node |
 | `/changepassword` | POST | Change node password |
-| `/backup` | POST | Trigger a node backup |
-| `/restore` | POST | Restore node from backup |
+| `/initexternalsigner` | POST | Initialize external-signer mode. Requires the `remote-signer` feature |
+| `/backup` | POST | [Back up](/rgb-lightning-node/self-hosted-rgb-lightning-node#back-up-and-restore) a locked node |
+| `/restore` | POST | Restore a backup into a node that is not initialized |
+| `/vssbackup` | POST | Back up the RGB wallet to VSS now. Requires the `vss` feature |
+| `/vssbackupinfo` | GET | Read the VSS backup status. Requires the `vss` feature |
+| `/vssclearfence` | POST | Take over a VSS store after a crash. Requires the `vss` feature |
+| `/revoketoken` | POST | Revoke a Biscuit token |
 | `/sync` | POST | Sync node state |
 | `/shutdown` | POST | Shut down the node |
 

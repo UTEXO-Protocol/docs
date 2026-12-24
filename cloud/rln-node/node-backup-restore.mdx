@@ -49,5 +49,5 @@ Click **Upload** to generate an S3 upload URL. Select the backup file from your 
 After the upload completes, a **Restore** button becomes active. Click **Restore** to start the restoration process via the node's `/restore` API endpoint.
 
 <Info>
-  The restore process will overwrite the current node state. Ensure you are restoring the correct backup file before proceeding.
+  Restore into a new node. A node that is already initialized refuses a restore, and external-signer nodes do not support it. Test a restore before you depend on it.
 </Info>

@@ -60,7 +60,7 @@ curl -s \
   "https://cloud-api.thunderstack.org/api/webhook-public-key"
 ```
 
-This returns the public key used to sign all webhook payloads from your account.
+This returns the public key for verifying the signatures of your account's webhooks. Utexo Cloud signs with the matching private key.
 
 ### Step 2: Validate the Signature
 

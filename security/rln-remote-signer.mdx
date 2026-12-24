@@ -5,7 +5,7 @@ description: "Keep RGB Lightning Node keys out of the node with a VLS-backed ext
 
 ## Overview
 
-RGB Lightning Node (RLN) can run in **external-signer mode**. In this mode the node holds no seed and no private keys. Every signing operation it needs — channel signing, node cryptography (ECDH, inbound payments, peer storage, offers), and RGB PSBT signing — is answered by a signer built on [Validating Lightning Signer (VLS)](https://gitlab.com/lightning-signer/validating-lightning-signer).
+RGB Lightning Node (RLN) can run in **external-signer mode**. In this mode the node holds no seed and no wallet signing keys. Every signing operation it needs — channel signing, node cryptography (ECDH, inbound payments, peer storage, offers), and RGB PSBT signing — is answered by a signer built on [Validating Lightning Signer (VLS)](https://gitlab.com/lightning-signer/validating-lightning-signer).
 
 VLS does not sign blindly: it checks every request for protocol correctness and against its policy before producing a signature, and rejects anything that fails.
 
@@ -46,17 +46,17 @@ Because the keys never reach the node:
 | Asset issuance (NIA, CFA, IFA, UDA) and inflation | Not supported. Returns `UnsupportedInExternalSignerMode`. |
 | `POST /burn` (BFA burn) | Supported from `v0.16.0-beta.3`; the external signer signs the burn. In `v0.15.0-beta.3` it returns `UnsupportedInExternalSignerMode`. |
 | `POST /changepassword`, `POST /restore` | Not supported. Returns `UnsupportedInExternalSignerMode`. |
-| `POST /backup` | Not available. File backups are encrypted with the node password, and an external-signer node has none. Use [VSS cloud backup](https://github.com/UTEXO-Protocol/rgb-lightning-node#vss-cloud-backup-optional) instead; it supports external-signer mode. |
+| `POST /backup` | Not available. File backups are encrypted with the node password, and an external-signer node has none. Use [VSS cloud backup](https://github.com/UTEXO-Protocol/rgb-lightning-node#vss-cloud-backup-optional) instead. It supports external-signer mode, but needs a build with the `vss` feature and a `--vss-url`. |
 | Authentication | Required. The node refuses to configure or unlock external-signer mode when started with `--disable-authentication` (`ExternalSignerRequiresAuthentication`). Use [Biscuit tokens](/rgb-lightning-node/self-hosted-rgb-lightning-node#authentication). |
 | Restart | The same signer must be attached. A different signer identity is rejected with `ExternalSignerMismatch` before any channel state is read. |
-| Secrets on the node | None. The node stores only public signer metadata (`key_source.json`). |
+| Secrets on the node | No wallet keys. With a remote signer, the node still stores two credentials: `remote-signer-auth-token`, and `client.key` when you use mTLS. Someone who steals them can send signing requests to the signer, within its policy. Keep them readable only by the node's user, and replace them if the node is compromised. With the in-process signer, the keys are in the same process as the node. |
 
 ## Run the remote signer daemon
 
-The daemon and the node's remote-signer support are behind the `remote-signer` cargo feature. It is not enabled in the default build or the Docker image, so build from source:
+The daemon and the node's remote-signer support are behind the `remote-signer` cargo feature. It is not enabled in the default build or the Docker image, so build from source. Include `vss` too, because it is the only backup this mode supports:
 
 ```sh
-cargo build --release --locked --features remote-signer
+cargo build --release --locked --features remote-signer,vss
 # produces target/release/rgb-lightning-node and target/release/rln-signer-daemon
 ```
 
@@ -73,9 +73,10 @@ cargo build --release --locked --features remote-signer
     `--network` accepts `bitcoin`, `testnet`, `signet`, or `regtest`.
   </Step>
   <Step title="Copy the auth token to the node">
-    From `v0.16.0-beta.3`, every connection to the daemon must start with a shared auth token, including connections on loopback. On first start the daemon generates the token (mode `0600`) at `--auth-token-file`, by default `auth-token` inside `--data-dir`. Copy it into the node's storage directory as `remote-signer-auth-token`:
+    From `v0.16.0-beta.3`, every connection to the daemon must start with a shared auth token, including connections on loopback. On first start the daemon generates the token (mode `0600`) at `--auth-token-file`, by default `auth-token` inside `--data-dir`. Create the node's storage directory, and copy the token into it as `remote-signer-auth-token`:
 
     ```sh
+    install -d -m 0700 dataldk0
     install -m 0600 /secure/signer/signer-db/auth-token dataldk0/remote-signer-auth-token
     ```
 
@@ -83,9 +84,9 @@ cargo build --release --locked --features remote-signer
   </Step>
   <Step title="Print the signer identity">
     ```sh
-    rln-signer-daemon --seed-file /secure/signer/seed.hex --network bitcoin --print-bootstrap
+    rln-signer-daemon --seed-file /secure/signer/seed.hex --network bitcoin --print-bootstrap > bootstrap.json
     ```
-    This prints the daemon's bootstrap identity as JSON and exits.
+    This writes the daemon's bootstrap identity as JSON and exits. It contains no secret. Copy `bootstrap.json` to the node host. Do not confuse it with the auth token from the previous step.
   </Step>
   <Step title="Start the node pointing at the daemon">
     ```sh
@@ -94,11 +95,12 @@ cargo build --release --locked --features remote-signer
       --ldk-peer-listening-port 9735 \
       --network mainnet \
       --root-public-key <YOUR_PUBLIC_KEY> \
-      --remote-signer-addr 127.0.0.1:9737
+      --remote-signer-addr 127.0.0.1:9737 \
+      --vss-url https://<VSS_HOST>/vss
     ```
   </Step>
   <Step title="Initialize external-signer mode">
-    Send the bootstrap JSON from step 2 to the locked node:
+    Send the `bootstrap.json` from step 3 to the locked node:
     ```sh
     curl -X POST http://localhost:3001/initexternalsigner \
       -H "Authorization: Bearer <ADMIN_TOKEN>" \
@@ -121,12 +123,18 @@ cargo build --release --locked --features remote-signer
 | Node | Place `ca.pem` in `<data-dir>/remote-signer-tls/` to verify the daemon certificate. Add `client.pem` and `client.key` to the same directory for mTLS. |
 
 <Warning>
-  If `remote-signer-tls/ca.pem` is missing, the node connects to the daemon **without TLS**. Always provision the TLS directory when the node and the signer are not on the same host.
+  If `remote-signer-tls/ca.pem` is missing, the node connects to the daemon **without TLS**. Always provision the TLS directory when the node and the signer are not on the same host, and check that the file exists before every start.
+
+  The node sends its auth token first, so a connection without TLS exposes the token to the network. If that happened, generate a new token on the daemon and copy it to the node again.
 </Warning>
 
 <Warning>
   `--permissive` relaxes the VLS policy for development and testing. Never use it with real funds; the daemon refuses it on mainnet.
 </Warning>
+
+## Back up the signer
+
+Back up three things, separately from each other: the daemon's seed file, its VLS state (`--data-dir`), and the node state in VSS. The seed alone does not restore RGB assets or channels.
 
 ## Related
 

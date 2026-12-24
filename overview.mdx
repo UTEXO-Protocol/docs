@@ -85,9 +85,10 @@ In either model, the RLN integration covers both on-chain and Lightning function
 
 A self-hosted RLN deployment requires:
 
-- A Bitcoin chain backend: bitcoind or Esplora
+- On test networks, a Bitcoin chain backend for Lightning: bitcoind, Electrum or Esplora. On mainnet, the node does not use it, because Lightning is off
 - An Electrum or Esplora indexer for RGB wallet operations
 - An RGB proxy or transport endpoint for consignment exchange
+- For USDT on Bitcoin and other BFA assets, an Arbitrum One RPC endpoint (`eth_rpc_url`)
 - Persistent storage for wallet and channel state
 - Network access to Lightning peers when testing Lightning functionality
 
@@ -97,7 +98,7 @@ Utexo Cloud may manage some of these infrastructure concerns, but it does not ch
 
 - Read [Self-Hosted RGB Lightning Node](/rgb-lightning-node/self-hosted-rgb-lightning-node) to install and operate RLN on your own infrastructure.
 - Use the [RGB Lightning Node API](/rgb-lightning-node/rgb-lightning-node-api) for the runtime REST endpoints.
-- Follow the [RLN Quick Start](/rgb-lightning-node/quickstart) to launch a node and move RGB USDT end to end.
+- Follow the [RLN Quick Start](/rgb-lightning-node/quickstart) to issue a test asset on signet and transfer it between two nodes. For USDT on Bitcoin, see [Unlock on mainnet](/rgb-lightning-node/self-hosted-rgb-lightning-node#unlock-on-mainnet).
 - Read [Getting Started with RGB](/getting-started/rgb-concepts) if RGB invoices, colored UTXOs, and consignments are new to you.
 - Review [Remote Signer](/security/rln-remote-signer) to keep keys outside the node.
 - Use **Utexo Cloud → Node Management** and **Access Token Authorization** for managed RLN lifecycle operations.
