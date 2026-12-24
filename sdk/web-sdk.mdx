@@ -197,7 +197,7 @@ Successful mutations queue VSS uploads, but a successful wallet operation does n
 
 ## Errors and Migration
 
-Read the [IFA and BFA upgrade notes](/sdk/rgb-sdk#migration) before switching schemas. A VSS restore with `overwrite: true` replaces local Web state. Export a local backup first if you need to keep it. On a `VSS_VERSION_CONFLICT`, compare the local and server versions from `getVssBackupInfo()`, and decide which copy is current before you overwrite either one. Do not poll that method: each call downloads the backup.
+Read the [IFA and BFA upgrade notes](/sdk/rgb-sdk#migration) before switching schemas. A VSS restore with `overwrite: true` replaces local Web state. Export a local backup first if you need to keep it. The Web engine reports a VSS version conflict with the code `NATIVE_ERROR` and a message that starts with `Backup store version conflict`. Compare `knownVersion` and `serverVersion` from `getVssBackupInfo()`, and decide which copy is current before you overwrite either one. Do not poll that method: each call downloads the backup.
 
 Use `isEngineError()` from the facade or core to inspect `code` and `operation`. Common failures include `INVALID_CONFIG`, `KEYS_UNAVAILABLE`, `INSUFFICIENT_FUNDS`, `WALLET_INVALID_STATE`, and `UNSUPPORTED_CAPABILITY`.
 

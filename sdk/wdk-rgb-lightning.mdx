@@ -291,7 +291,7 @@ VSS replicates RLN's LDK and wallet KV state. It does not replicate the VLS sign
 | `payLightningAddress(addr, amountMsat)` | Pay a Lightning Address |
 | `requestLspRgbDeposit(args)` / `payRgbViaLsp(args)` | RGB deposit / pay via the LSP |
 
-`createLsp()` without arguments reads the peer from `lspBaseUrl`. The manager in [Configuration](#configuration) does not set it, so create one that does. `mnemonic` is your test wallet's mnemonic, and `assetId` is an RGB asset that both sides know:
+`createLsp()` without arguments reads the peer from `lspBaseUrl`. The manager in [Configuration](#configuration) does not set it, so create one that does. The example uses `mnemonic`, your test wallet's mnemonic, `assetId`, an RGB asset that both sides know, and the `unlockRequest` from [Classes](#classes):
 
 ```typescript
 const manager = new WalletManagerRgbLightning(mnemonic, {
