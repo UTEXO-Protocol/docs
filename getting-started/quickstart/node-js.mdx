@@ -24,7 +24,7 @@ The Node.js package loads the `rgb-lib` bindings directly. Bare uses [a differen
 
 ## Step 2: Open the Wallets
 
-Load `receiverMnemonic` and `senderMnemonic` from secure storage. Both wallets use the SDK's signet sandbox defaults, shown explicitly below. The Arbitrum RPC lets the wallet check the bridge history of BFA assets.
+Load `receiverMnemonic` and `senderMnemonic` from secure storage. Both wallets use the SDK's Signet defaults, shown explicitly below. The Arbitrum RPC lets the wallet check the bridge history of BFA assets.
 
 ```javascript
 import WalletManagerRgb from '@utexo/wdk-wallet-rgb';
@@ -89,7 +89,7 @@ Wait for the transaction to confirm before creating the invoice. With `upTo: tru
 
 ## Step 5: Check the Sender's Asset
 
-For USDT on Bitcoin, set `expectedAssetId` to the [Signet sandbox asset ID](/usdt-on-bitcoin/signet). This example sends 100 base units. Use `getAssetBalance()` to check what the sender can spend.
+For USDT on Bitcoin, set `expectedAssetId` to the [Signet asset ID](/usdt-on-bitcoin/signet). This example sends 100 base units. Use `getAssetBalance()` to check what the sender can spend.
 
 ```javascript
 const assetId = expectedAssetId;

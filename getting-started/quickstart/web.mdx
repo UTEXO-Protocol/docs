@@ -13,7 +13,7 @@ Use **`UTEXOWallet` from `@utexo/rgb-sdk`** with **`RgbLibWeb` from `@utexo/rgb-
 - Signet BTC and a separately initialized sender holding the expected BFA asset
 - Secure mnemonic storage and a distinct wallet profile for each wallet
 
-This guide uses the default Utexo sandbox Esplora and RGB proxy on Bitcoin signet. The browser needs HTTP(S) access to both services. Check [IFA and BFA compatibility](/sdk/rgb-sdk#migration) before upgrading an existing wallet.
+This guide uses the default Utexo Esplora and RGB proxy on Bitcoin Signet. The browser needs HTTP(S) access to both services. Check [IFA and BFA compatibility](/sdk/rgb-sdk#migration) before upgrading an existing wallet.
 
 ## Step 1: Install and Configure the Bundler
 
@@ -87,7 +87,7 @@ Wait for the output transaction to confirm. A witness receive does not need a re
 
 ## Step 5: Select the BFA Asset
 
-The initialized `senderWallet` must hold the expected BFA asset and BTC for fees. For USDT on Bitcoin, set `expectedAssetId` to the [Signet sandbox asset ID](/usdt-on-bitcoin/signet).
+The initialized `senderWallet` must hold the expected BFA asset and BTC for fees. For USDT on Bitcoin, set `expectedAssetId` to the [Signet asset ID](/usdt-on-bitcoin/signet).
 
 ```javascript
 const { bfa } = await senderWallet.listAssets();

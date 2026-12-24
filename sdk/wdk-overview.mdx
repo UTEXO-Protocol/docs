@@ -23,7 +23,7 @@ Use `@utexo/wdk-wallet-rgb` when:
 - Your application uses WDK manager and account abstractions
 - You need BFA inventory, on-chain transfers, burns, or file and VSS backups through a wallet account
 
-Install the [runtime bindings](/sdk/wdk-wallet-rgb#installation) for Node.js (`rgb-lib`) or Bare (`rgb-lib-bare`). Construct `WalletManagerRgb` with the mnemonic or seed, `network`, and a persistent `dataDir`. The `signet` defaults use Utexo sandbox services. Configure `evmChains` to check BFA mint history. See [WDK configuration](/sdk/wdk-wallet-rgb#configuration).
+Install the [runtime bindings](/sdk/wdk-wallet-rgb#installation) for Node.js (`rgb-lib`) or Bare (`rgb-lib-bare`). Construct `WalletManagerRgb` with the mnemonic or seed, `network`, and a persistent `dataDir`. On `signet`, WDK uses Utexo's indexer and RGB proxy by default. Configure `evmChains` to check BFA mint history. See [WDK configuration](/sdk/wdk-wallet-rgb#configuration).
 
 Open a new account with `await manager.getAccount()`. For recovery, [restore a file or VSS backup](/sdk/wdk-wallet-rgb#backup-and-restore) before opening the account. Create invoices with `receiveAsset()`, send with `transfer()`, and refresh both accounts until settlement. Await `manager.dispose()` to close the wallet.
 

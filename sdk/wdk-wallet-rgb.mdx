@@ -58,7 +58,7 @@ If you are recovering a wallet, [restore it before calling `getAccount()`](#back
 | `utexo` | `https://dev.esplora-01.mint.utexo.com` | `rpcs://dev.rgb-proxy.utexo.com/json-rpc` |
 | `mainnet` | `ssl://electrum.iriswallet.com:50003` | `rpcs://rgb-proxy.utexo.com/json-rpc` |
 
-`signet` uses the Utexo sandbox. `utexo` uses the Dev services on signet. For `testnet`, `testnet4`, `regtest`, and `signet_custom`, supply both endpoints. The indexer can use Electrum (`tcp://` or `ssl://`) or Esplora (`http://` or `https://`). The proxy uses `rpc://` or `rpcs://`.
+Both `signet` and `utexo` use Bitcoin Signet. Choose `utexo` for the Dev services. For `testnet`, `testnet4`, `regtest`, and `signet_custom`, supply both endpoints. The indexer can use Electrum (`tcp://` or `ssl://`) or Esplora (`http://` or `https://`). The proxy uses `rpc://` or `rpcs://`.
 
 | Option | Purpose |
 | --- | --- |

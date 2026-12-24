@@ -14,7 +14,7 @@ Use `UTEXOWallet` from **`@utexo/rgb-sdk`** with **`RgbLibRn` from `@utexo/rgb-s
 - Signet BTC for transaction fees
 - A separately initialized sender holding the expected BFA asset
 
-This guide uses public Bitcoin signet and the Utexo sandbox endpoints. Use separate test wallet profiles for the sender and receiver. Check [IFA and BFA compatibility](/sdk/rgb-sdk#migration) before upgrading an existing wallet.
+This guide uses public Bitcoin Signet and the default Utexo endpoints. Use separate test wallet profiles for the sender and receiver. Check [IFA and BFA compatibility](/sdk/rgb-sdk#migration) before upgrading an existing wallet.
 
 ## Step 1: Install the SDK
 
@@ -93,7 +93,7 @@ Wait for the output transaction to confirm. This guide uses a blinded receive, w
 
 ## Step 5: Resolve the BFA Asset
 
-`senderWallet` is a separate connected wallet with the same network settings, its own mnemonic and directory, and a spendable BFA balance. For USDT on Bitcoin, set `expectedAssetId` to the [Signet sandbox asset ID](/usdt-on-bitcoin/signet).
+`senderWallet` is a separate connected wallet with the same network settings, its own mnemonic and directory, and a spendable BFA balance. For USDT on Bitcoin, set `expectedAssetId` to the [Signet asset ID](/usdt-on-bitcoin/signet).
 
 ```javascript
 const { bfa } = await senderWallet.listAssets();
@@ -174,7 +174,7 @@ Close and back up the sender as well. For a temporary pause, `shutdown()` closes
 | Key generation fails | Load random-values and Buffer polyfills before SDK imports |
 | Engine contract mismatch | Install compatible facade, engine, and core packages |
 | BFA transfer stays pending | Check `evmRpcUrls`, asset ID, proxy compatibility, and refresh results |
-| Network operation fails | Check the signet sandbox indexer and proxy |
+| Network operation fails | Check the Signet indexer and proxy |
 | A method is absent on the facade | Use the shared method or supported extension; inspect the [facade reference](/sdk/rgb-sdk#engine-extensions) |
 
 ## Lightning Status

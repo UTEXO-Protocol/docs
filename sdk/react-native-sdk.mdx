@@ -106,7 +106,7 @@ await wallet.goOnline({
 | `utexo` | `https://dev.esplora-01.mint.utexo.com` | `rpcs://dev.rgb-proxy.utexo.com/json-rpc` |
 | `signet` | `https://sandbox.esplora-01.mint.utexo.com` | `rpcs://sandbox.rgb-proxy.utexo.com/json-rpc` |
 
-The engine applies these defaults automatically. `signet` selects sandbox services and `utexo` selects Dev. The platform package exports `DEFAULT_INDEXER_URLS` and `DEFAULT_TRANSPORT_ENDPOINTS`. For `regtest` and `signet_custom`, configure both endpoints and keep a separate wallet directory for each deployment.
+The engine applies these defaults automatically. `signet` selects the public Signet endpoints and `utexo` selects Dev. The platform package exports `DEFAULT_INDEXER_URLS` and `DEFAULT_TRANSPORT_ENDPOINTS`. For `regtest` and `signet_custom`, configure both endpoints and keep a separate wallet directory for each deployment.
 
 ## Wallet Methods
 

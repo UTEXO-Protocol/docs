@@ -62,7 +62,7 @@ const assetId = asset.assetId;
 const oneDisplayUnit = 10n ** BigInt(asset.precision);
 ```
 
-For these quickstarts, set `expectedAssetId` to the [Signet sandbox asset ID](/usdt-on-bitcoin/signet). The [mainnet asset](/usdt-on-bitcoin/overview) has a different ID, even though both share a Mint API network ID. A new wallet can learn an asset through a validated receive or a contract import.
+For these quickstarts, set `expectedAssetId` to the [Signet asset ID](/usdt-on-bitcoin/signet). The [mainnet asset](/usdt-on-bitcoin/overview) has a different ID, even though both share a Mint API network ID. A new wallet can learn an asset through a validated receive or a contract import.
 
 Use integer base units for RGB amounts. Inputs accept `bigint`, decimal strings or safe integer numbers. Balances use `bigint`, so convert them to strings before JSON serialization. Set fees in sat/vB. For BFA validation, configure `evmRpcUrls` on React Native and Web or `evmChains` on WDK.
 

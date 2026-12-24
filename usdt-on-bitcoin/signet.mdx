@@ -1,7 +1,7 @@
 ---
 title: "USDT on Bitcoin Signet"
-sidebarTitle: "Signet (Sandbox)"
-description: "The sandbox asset ID, RGB contract file, and Arbitrum One contracts for testing USDT on Bitcoin Signet."
+sidebarTitle: "Signet"
+description: "The asset ID, RGB contract file, and Arbitrum One contracts for testing USDT on Bitcoin Signet."
 ---
 
 Use this asset to test [Utexo Mint](/product-suite/mint) and RGB transfers on public Bitcoin Signet. The [mainnet asset](/usdt-on-bitcoin/overview) has a different asset ID and contract file.
@@ -11,7 +11,7 @@ rgb:aLvfTddr-1JFgHMk-eWhCKg4-c3bKHdR-sXDrcGu-umKmTBw
 ```
 
 <Warning>
-  Only the Bitcoin side uses a test network. Sandbox deposits lock **real USDT0 on Arbitrum One** and cost ETH for gas. Use Signet BTC for Bitcoin transaction fees.
+  Only the Bitcoin side uses a test network. Deposits lock **real USDT0 on Arbitrum One** and cost ETH for gas. Use Signet BTC for Bitcoin transaction fees.
 </Warning>
 
 ## Asset details
@@ -23,7 +23,7 @@ rgb:aLvfTddr-1JFgHMk-eWhCKg4-c3bKHdR-sXDrcGu-umKmTBw
 | Network | Bitcoin Signet (`signet` in the SDKs) |
 | Mint API network ID | `827166` |
 | RGB schema | [BFA (`BridgedFungibleAsset`)](/usdt-on-bitcoin/rgb-reference#schema) |
-| Backing | USDT0 locked in the sandbox bridge on Arbitrum One |
+| Backing | USDT0 locked in the Signet bridge on Arbitrum One |
 
 Mainnet and Signet share the ticker and Mint API network ID. Before creating an invoice or burning, check that the USDT `smartContractAddress` from [`GET /networks/827166/supported-tokens`](/mint/mint-burn-integration#find-the-network-and-token-ids) matches the Signet asset ID above.
 
@@ -58,7 +58,7 @@ Mainnet and Signet share the ticker and Mint API network ID. Before creating an 
   </Step>
 </Steps>
 
-If you use a [Utexo SDK](/product-suite/sdk#bfa-assets), select `signet` to use the [sandbox indexer and RGB proxy](/getting-started/quickstart/overview#network-selection). Use the asset ID above as `expectedAssetId` in the quickstarts.
+If you use a [Utexo SDK](/product-suite/sdk#bfa-assets), select `signet` to use the [default indexer and RGB proxy](/getting-started/quickstart/overview#network-selection). Use the asset ID above as `expectedAssetId` in the quickstarts.
 
 ## Mint, burn, and transfer
 
@@ -73,7 +73,7 @@ If you use a [Utexo SDK](/product-suite/sdk#bfa-assets), select `signet` to use 
 
 ## Contract addresses
 
-The sandbox contracts run on Arbitrum One (chain ID `42161`). Use the bridge proxy address for approvals and deposits.
+The bridge contracts for Signet run on Arbitrum One (chain ID `42161`). Use the bridge proxy address for approvals and deposits.
 
 | Contract | Address |
 | --- | --- |
@@ -83,4 +83,4 @@ The sandbox contracts run on Arbitrum One (chain ID `42161`). Use the bridge pro
 | CommissionManager | [`0x48653c3640b88edfacfe28804bae2fb0b7899343`](https://arbiscan.io/address/0x48653c3640b88edfacfe28804bae2fb0b7899343) |
 | Reject list | [`0xcc1a2dbf88b244a57013712555c5ddfb975fd884`](https://arbiscan.io/address/0xcc1a2dbf88b244a57013712555c5ddfb975fd884) |
 
-If you integrate through the [Mint API](/product-suite/mint-api-reference), check that `bridgeContract` for Arbitrum One in `GET /networks` matches the sandbox bridge proxy before approving a deposit.
+If you integrate through the [Mint API](/product-suite/mint-api-reference), check that `bridgeContract` for Arbitrum One in `GET /networks` matches the bridge proxy above before approving a deposit.
