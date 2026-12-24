@@ -86,7 +86,7 @@ The Mint moves USDT in two directions: **lock and mint** (USDT0 on EVM → USDT 
 Every endpoint in this reference needs one of:
 
 - **API key:** the `X-API-Key` header. Send exactly one key; two headers return `400`.
-- **Session:** the customer session cookie set by signing in to the Utexo web app. Browser requests other than `GET` also need `X-Requested-With: XMLHttpRequest` and a trusted origin.
+- **Session:** the customer session cookie set by signing in to the Utexo web app. Every session request other than `GET` must send `X-Requested-With: XMLHttpRequest`, or it returns `403`. A browser must also use a trusted origin.
 
 A missing or invalid key or session returns `401`.
 
@@ -379,15 +379,15 @@ Returns the state of a prepared mint. Poll it after the deposit is submitted. Re
 
 | Status | Description |
 | --- | --- |
-| `awaiting_funds_in` | Waiting for the deposit. `expiresAt` is the deadline for the `fundsIn` block timestamp: a `fundsIn` included by then still moves to `funds_in_confirmed` once confirmed |
+| `awaiting_funds_in` | Waiting for the deposit. On Arbitrum, `expiresAt` is the deadline for the `fundsIn` block timestamp. From an entrypoint network it is a lower bound: a deposit in flight that reaches Arbitrum before `beforeBlock` still counts after it |
 | `funds_in_observed` | The deposit was seen and waits for finality on Arbitrum |
 | `funds_in_confirmed` | The deposit was detected and matched to the mint |
 | `bridge_signed` | The mint signer signed the mint |
 | `broadcast` | The Bitcoin transaction anchoring the mint was broadcast |
 | `completed` | The Bitcoin transaction has the required confirmations; the mint is complete |
-| `expired` | No matching deposit arrived in time, or the mint was cancelled. Do not pay it |
+| `expired` | No matching deposit arrived in time, or the mint was cancelled. Do not pay it. If you already sent a deposit from an entrypoint network, do not pay again: the status can still change to `funds_in_observed` when it arrives |
 | `blocked` | Screening blocked the deposit. Nothing is minted; contact Utexo with the `opId` |
-| `failed` | The deposit arrived, but the mint was not signed before its execution deadline. Nothing is minted; contact Utexo with the `opId` |
+| `failed` | The deposit arrived too late, or the mint was not signed before its execution deadline. Nothing is minted, and no refund is automatic; contact Utexo with the `opId` |
 
 `evmTxHash` is the detected deposit transaction on the EVM network. It is omitted until the deposit is detected. Accept it with or without the `0x` prefix.
 
@@ -486,8 +486,8 @@ A burn shows as `FAILED` in the history, and can be unlocked again, when no rele
 | `400` | Invalid input; a consignment that is not a burn, or a burn without a burn reason; a `burnDestination` that is missing, malformed, does not hash to the burn reason, or is for another destination; or an asset the bridge does not release |
 | `401` | The API key or session is missing or invalid |
 | `403` | Screening refused the payout address. Do not retry |
-| `404` | Unknown `destinationNetworkId` or `srcNetworkId` |
-| `409` | The burn was already released or is being released (`confirming` and `held` included). Codes `6`, `7`, `8`: the bridge could not keep the burn waiting for Bitcoin finality; nothing was sent, retry the same request later |
+| `404` | Unknown `destinationNetworkId` or `srcNetworkId`, or the burn cites a mint this bridge never prepared |
+| `409` | The burn was already released or is being released (`confirming` and `held` included), or it cites a mint whose deposit is not complete yet. Codes `6`, `7`, `8`: the bridge could not keep the burn waiting for Bitcoin finality; nothing was sent, retry the same request later |
 | `409` | Code `14`: the signers' Bitcoin headers are behind a block the release needs, and the bridge could not keep the burn waiting. Nothing was sent; retry the same request later |
 | `422` | Code `10`: the asset's reject list rejects a coin the burn descends from. Do not retry |
 | `422` | Code `13`: the signers did not validate the consignment in time, and the bridge could not hold the burn. Nothing was sent and the burn stays redeemable; do not retry at once |

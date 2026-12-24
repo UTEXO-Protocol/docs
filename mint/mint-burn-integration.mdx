@@ -53,7 +53,7 @@ You need:
 - **Verification for larger mints.** An account that has not completed KYC or KYB can mint only up to a cumulative limit set by Utexo: the new gross deposit plus its completed and active mint deposits must stay within it. Above the limit, the estimate and `POST /mint/op-id` return `403` with code `9`. Burns do not count against this limit.
 - **An account on the source network** with the supported USDT or USDT0 token and native currency for gas or fees. A direct Arbitrum mint also requires ETH. Ethereum, Polygon PoS, Plasma, and Tron use a Utexo entrypoint contract; see [Deposit from another network](#deposit-from-another-network).
 - **An RGB wallet that supports the BFA asset schema.** See [RGB wallet requirements](#rgb-wallet-requirements).
-- **Bitcoin for wallet operations.** The receiving wallet needs confirmed sats to create RGB-colorable UTXOs. A burn also needs an empty colorable UTXO and enough sats for its Bitcoin transaction fee.
+- **Bitcoin for wallet operations.** To receive with a blinded invoice, the wallet needs confirmed sats to create RGB-colorable UTXOs. A witness invoice does not need them. A burn needs an empty colorable UTXO and enough sats for its Bitcoin transaction fee.
 
 All API and wallet amounts in this guide are integers in token base units. USDT and USDT0 have 6 decimals, so `1000000` is 1 USDT.
 
@@ -409,7 +409,7 @@ await wallet.writeContract({
 
 `p` is `entrypoint.depositParams`. `extraOptions`, `payload`, `authorizationNonce` and `authorizationSignature` are returned as hex without the `0x` prefix, and `authorizationDeadline` as a decimal string. On these routes the bridge's permit is in `depositParams`, and the response has no `authorization` field. On Tron, make the equivalent calls with TronWeb. Then track the mint with `GET /lock/{opId}/status`.
 
-Before you submit the deposit, check that the account holds `entrypoint.totalNativeRequired` of the native currency. On Tron, set the transaction's fee limit to `entrypoint.networkFeeLimit`. When that field is missing, the fee was not measured, for example because the token is not approved yet: do not use `networkFee` as a fee limit. Approve the token, then send the same `POST /mint/op-id` request again.
+Before you submit the deposit, check that the account holds `entrypoint.totalNativeRequired` of the native currency. On Tron, set the transaction's fee limit to `entrypoint.networkFeeLimit`. The fee can be measured only when the token is already approved, so on Tron approve the entrypoint contract **before** you prepare the mint. The address is `entrypoint.contractAddress` from an earlier response for the same network. When `networkFeeLimit` is missing, do not use `networkFee` as a fee limit, and do not repeat the same `POST /mint/op-id` request: it returns the stored result without a new measurement. Estimate the limit with TronWeb, or prepare a new mint with a new invoice.
 
 ## Burn and unlock
 
@@ -421,7 +421,7 @@ Before you submit the deposit, check that the account holds `entrypoint.totalNat
 
 ### Choose the burn destination
 
-A BFA burn has one 32-byte field for the payout target, the burn reason (`burnReason`). It holds `hash_v1(record)` of a **V1 burn destination record**. The bridge releases a V1 burn with a direct `fundsOut` on Arbitrum (`dstEid` `0`), or with `lzFundsOut` through USDT0 / LayerZero to another network. `/unlock` must carry the record.
+A BFA burn has one 32-byte field for the payout target, the burn reason (`burnReason`). It holds `hash_v1(record)` of a **V1 burn destination record**. The bridge releases a V1 burn with a direct `fundsOut` on Arbitrum (`dstEid` `0`), or with `lzFundsOutCall` on `MultisigProxy` through USDT0 / LayerZero to another network. `/unlock` must carry the record.
 
 A V1 record has four fields:
 
@@ -693,7 +693,7 @@ The bridge releases from Arbitrum with `lzFundsOutCall` on `MultisigProxy`, whic
 
 ## Retries and errors
 
-Errors have the shape `{"error":"...","code":4,"details":{...}}`. `details` is optional, also for the codes that define it: branch on the HTTP status and `code`, and show the numbers only when they are there.
+Errors have the shape `{"error":"...","code":2,"details":{"amount":"...","minAmount":"..."}}`. `details` is optional, also for the codes that define it: branch on the HTTP status and `code`, and show the numbers only when they are there.
 
 | HTTP | Code | When | What to do |
 | --- | --- | --- | --- |
@@ -702,7 +702,8 @@ Errors have the shape `{"error":"...","code":4,"details":{...}}`. `details` is o
 | `401` | - | The API key or session is missing or invalid | Check the key |
 | `403` | `9` | Estimate or `/mint/op-id`: the mint would exceed the verification limit of an account without KYC or KYB | Complete verification |
 | `403` | - | `/mint/op-id`, `/unlock`, `/unlock/verify`: screening refused the address, the `sourceAddress` of a mint or the payout address of a burn | Do not retry; contact Utexo |
-| `404` | - | `/lock/{opId}/status`: unknown `opId`. `/unlock`: unknown network | Check the identifiers |
+| `404` | - | `/lock/{opId}/status`: unknown `opId`. `/unlock`: unknown network, or the burn cites a mint this bridge never prepared | Check the identifiers |
+| `409` | - | `/unlock`: the burn cites a mint whose deposit is not complete yet | Retry later |
 | `409` | - | `/mint/op-id`: the invoice is already used or belongs to another preparation, or the unpaid-mint limit is reached. `/unlock`: the burn was already released or is being released, `confirming` and `held` included | Use a new invoice; for a burn, do not submit another release, follow the transfer history |
 | `409` | `12` | Estimate with `opId`: the prepared mint is closed or expired | Do not pay it; check its status |
 | `409` | `6`, `7`, `8`, `14` | `/unlock`: the bridge could not keep the burn waiting for Bitcoin finality (relay behind the burn block, too few confirmations, relay depth refused, or the signers' Bitcoin headers behind a block the release needs) | Retry the same request later |
