@@ -107,6 +107,8 @@ The `POST` request contains `intent_id`, `quote_id`, `protocol_pub_key`, `user_a
 
 `secret_hash` is double SHA-256. `deadline` is a Unix timestamp in seconds. The request has no `deposit_type` field.
 
+Utexo also calls this endpoint for a Bitcoin **user transfer**, to learn the HTLC address that the user will pay. `user_pub_key` can then be missing. When it is, return a PSBT with **no inputs** and only the outputs of the lock. The rest of this section applies when `user_pub_key` is set.
+
 Select the user's inputs from UTXOs at `user_address`. Use `user_pub_key` as the Taproot internal key only for a P2TR `user_address`. If the UTXO provider supplies Taproot spend data, keep the internal key from that data. See [PSBT fields by input type](/product-suite/swap/resolver-integration/bitcoin-settlement#psbt-inputs).
 
 The response is:
@@ -161,7 +163,7 @@ The `POST` request contains these fields:
 | --- | --- |
 | `intent_id`, `quote_id`, `affiliate_id` | UUID strings. |
 | `user_source_address`, `user_destination_address`, `refund_address` | User addresses. |
-| `deadline` | RFC 3339 timestamp of the refund deadline. |
+| `deadline` | RFC 3339 timestamp of the fulfillment deadline. |
 | `deposit_deadline` | RFC 3339 timestamp by which the user's deposit must be mined and reported. |
 | `nonce` | Integer nonce. |
 | `secret_hash` | Hex-encoded hash. |
@@ -225,7 +227,20 @@ Called for a user transfer on EVM and Tron. The `POST` request contains `intent_
 }
 ```
 
-Check the order against the quote and the approved intent. Then sign these seven fields as typed data, EIP-712 on EVM or TIP-712 on Tron, with the key of `resolver_deposit`:
+Check the order against the quote and the approved intent. Then sign it as typed data, EIP-712 on EVM or TIP-712 on Tron, with the key of `resolver_deposit`. The typed-data names are in camel case, unlike the request:
+
+```text
+Order(uint256 nonce,address resolverDeposit,address user,address token,uint256 amount,bytes32 secretHash,uint256 deadline)
+```
+
+| Domain field | EVM | Tron |
+| --- | --- | --- |
+| `name` | `EscrowRouter` | `EscrowRouter` |
+| `version` | `1` | Not in the domain |
+| `chainId` | Chain ID | Chain ID, masked as in [Tron](/product-suite/swap/resolver-integration/evm-tron-settlement#tron) |
+| `verifyingContract` | `EscrowRouter` address | `EscrowRouter` address |
+
+Return the signature:
 
 ```json
 { "signature": "<hex>" }
@@ -233,10 +248,10 @@ Check the order against the quote and the approved intent. Then sign these seven
 
 ## Escrow check signing callback
 
-Called for a user transfer on Solana. The `POST` request contains `intent_id`, `quote_id`, and `transaction`, the transaction that turns the deposit in the vault into an escrow for your resolver. Check it, sign it with the resolver deposit authority, and return only the signature:
+Called for a user transfer on Solana. The `POST` request contains `intent_id`, `quote_id`, and `transaction`: a hex-encoded, serialized versioned transaction that Utexo already signed. It turns the deposit in the vault into an escrow for your resolver. Check it, sign its message with the resolver deposit authority, and return only the signature, in **Base58**, not hex:
 
 ```json
-{ "signature": "<signature>" }
+{ "signature": "<Base58 signature>" }
 ```
 
 ## Fast-refund signing callback

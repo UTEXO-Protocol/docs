@@ -92,7 +92,7 @@ In this flow the user sends the source tokens to an address with an ordinary tra
 
 1. Utexo calls [Swap approval](/product-suite/swap/resolver-integration/resolver-api#swap-approval-callback) before the user gets an address. Your resolver answers whether it commits to the swap.
 2. The user sends the tokens, and the affiliate reports the transaction hash.
-3. On EVM and Tron, Utexo asks you to [sign the escrow order](/product-suite/swap/resolver-integration/resolver-api#escrow-order-signing-callback). On Solana, it asks you to [sign the escrow transaction](/product-suite/swap/resolver-integration/resolver-api#escrow-check-signing-callback). On Bitcoin, the user pays the HTLC address directly.
+3. On EVM and Tron, Utexo asks you to [sign the escrow order](/product-suite/swap/resolver-integration/resolver-api#escrow-order-signing-callback). On Solana, it asks you to [sign the escrow transaction](/product-suite/swap/resolver-integration/resolver-api#escrow-check-signing-callback). On Bitcoin, Utexo calls your [Bitcoin PSBT callback](/product-suite/swap/resolver-integration/resolver-api#bitcoin-deposit-psbt-callback) when the intent is created, to get the HTLC address, and the user then pays that address.
 4. Fulfill after `UserDepositConfirmed`, then withdraw after `WithdrawReady`.
 
 `flow_kind` is `Permit`, `UserBroadcast` or `UserTransfer`.

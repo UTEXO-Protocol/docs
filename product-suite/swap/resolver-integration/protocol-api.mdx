@@ -128,7 +128,7 @@ Decline applies to the permit flow. Success returns HTTP `200` with an empty bod
 
 ### `POST /v1/intents/{intent_id}/refund`
 
-Starts a refund of the user's locked funds without waiting for the timelock to expire. The intent must be assigned to you and must have a confirmed deposit that is waiting for withdrawal. Otherwise the request returns HTTP `404`.
+Starts a refund of the user's locked funds without waiting for the timelock to expire. The intent must have a confirmed deposit that is not fulfilled yet. Otherwise the request returns HTTP `404`. An intent that is assigned to another resolver returns HTTP `403` with code `65`.
 
 HTTP `200` means that the refund was accepted, not that it is confirmed. Wait for `RefundConfirmed`. A late deposit with status `ManualRefundRequired` cannot be refunded here: contact Utexo.
 
