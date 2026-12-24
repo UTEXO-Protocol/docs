@@ -75,7 +75,7 @@ Key terms used throughout the Utexo documentation.
 
 **Mint orchestrator** The central Mint coordinator. It tracks all in-flight transfers in a database, processes events from Connectors, and drives each transfer to completion or cancellation.
 
-**Mnemonic** A 12 or 24-word BIP-39 seed phrase that represents the root key of a wallet. Store it securely offline — it is the only way to recover a wallet. Never share it.
+**Mnemonic** A 12 or 24-word BIP-39 seed phrase that represents the root key of a wallet. Store it securely offline and never share it. It recovers the wallet's keys and Bitcoin, but not its RGB assets: those also need a current backup of the wallet state.
 
 **MultisigProxy** The Arbitrum contract that checks an M-of-N quorum of release signer signatures before it calls the bridge's `fundsOut`. Its nonce protects against replayed releases.
 

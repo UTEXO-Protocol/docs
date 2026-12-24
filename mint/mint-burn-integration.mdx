@@ -42,6 +42,8 @@ The bridge holds its mint and burn liquidity on **Arbitrum One**. A mint from Ar
 <Info>
   **Base URL:** `https://gateway.mint.utexo.com/api/v0`
 
+  Until minting on Bitcoin mainnet opens, this URL serves the Sandbox environment: deposits lock **real USDT0 on Arbitrum One** and mint the [Signet asset](/usdt-on-bitcoin/signet). Both assets use network ID `827166`, so check that the asset ID from `GET /networks/827166/supported-tokens` is the one you expect before you pay for a mint.
+
   Every endpoint in this guide requires authentication. Create an account, complete KYC or KYB, and generate an API key in your account. Contact the Utexo team for access to the test environment before launch.
 </Info>
 
@@ -245,7 +247,7 @@ Set up the wallet as follows:
     Use a new invoice for every mint. The Mint refuses an invoice it has already paid.
   </Step>
   <Step title="Prepare the mint">
-    Send the blinded invoice and the **gross source deposit** from the estimate as `amount`:
+    Send the invoice, the address that will send the deposit as `sourceAddress`, and the **gross source deposit** from the estimate as `amount`:
 
     ```bash
     curl -X POST https://gateway.mint.utexo.com/api/v0/mint/op-id \
@@ -254,6 +256,7 @@ Set up the wallet as follows:
       -d '{
         "networkId": 827166,
         "sourceNetworkId": 42161,
+        "sourceAddress": "0xYourArbitrumAddress",
         "tokenId": 2,
         "assetId": "<RGB_ASSET_ID>",
         "invoice": "rgb:...",
@@ -263,32 +266,45 @@ Set up the wallet as follows:
 
     ```json
     {
+      "lockId": "5b1d...07c3",
+      "witnessTxId": "c2a4...9e10",
       "opId": "9f2c...e41a",
       "ttlSeconds": 600,
-      "settlementData": "0x9f2c...e41a",
+      "settlementData": "0x5b1d...",
       "depositAmount": "1000000",
-      "mintAmount": "989500"
+      "mintAmount": "989500",
+      "authorization": {
+        "nonce": "0x5b1d...07c3",
+        "deadline": 1795170000,
+        "signature": "0x8c1e...4b1c"
+      }
     }
     ```
+
+    `authorization` is the bridge's permit for this one deposit. Its `nonce` is the `lockId`, the lock ID of the mint, which is derived from `opId` and `witnessTxId` (the Bitcoin transaction that will anchor the mint). Its `deadline` is a Unix time. `settlementData` is `abi.encode(uint256 lockId, uint64 beforeBlock)` followed by one flat fee type byte: `0` for a blinded invoice, `1` for a witness invoice. `beforeBlock` is the Arbitrum block that the deposit must be included before.
 
     Before moving funds, verify all of the following:
 
     - `depositAmount` equals the gross amount you intend to deposit;
-    - `mintAmount` equals the amount in the blinded invoice and the amount the customer accepted;
-    - `settlementData` is retained byte-for-byte for the contract call;
+    - `mintAmount` equals the amount the customer accepted, and the invoice amount if the invoice carries one;
+    - `settlementData` and `authorization` are retained byte-for-byte for the contract call;
     - enough time remains in `ttlSeconds` for the deposit to be submitted.
 
-    The deposit must reach the bridge contract before the operation expires. If it expires, prepare a new operation and use a new invoice.
+    The deposit must reach the bridge contract before the operation expires. If it expires before you send a deposit, prepare a new operation and use a new invoice.
+
+    <Warning>
+      If you already sent a deposit, do not pay again when the operation expires. Check the source transaction and `GET /lock/{opId}/status` first. From a network other than Arbitrum, a deposit in flight can still arrive and be minted after `expiresAt`, so a second deposit can pay twice. A deposit that reaches the bridge too late is not minted, and no refund is automatic: contact Utexo with the `opId`.
+    </Warning>
   </Step>
   <Step title="Lock USDT or USDT0">
-    Approve the bridge contract to spend exactly `depositAmount`. If the token requires resetting an existing allowance, set it to `0` first. Then call `fundsIn` with the returned `settlementData` unchanged. `destinationAddress` is an empty string because the RGB recipient was supplied in the invoice.
+    Approve the bridge contract to spend exactly `depositAmount`. If the token requires resetting an existing allowance, set it to `0` first. Then call `fundsIn` from `sourceAddress`, with the returned `settlementData` unchanged and `authorization` as the last argument. `destinationAddress` is an empty string because the RGB recipient was supplied in the invoice.
 
     ```ts
     import { createWalletClient, http, parseAbi } from "viem";
     import { arbitrum } from "viem/chains";
 
     const bridgeAbi = parseAbi([
-      "function fundsIn(uint256 amount, uint256 destinationChainId, string destinationAddress, bytes settlementData) payable returns (bytes32 operationId)",
+      "function fundsIn(uint256 amount, uint256 destinationChainId, string destinationAddress, bytes settlementData, (bytes32 authorizationNonce, uint256 deadline, bytes signature) authorization) payable returns (bytes32 operationId)",
     ]);
     const erc20Abi = parseAbi([
       "function approve(address spender, uint256 amount) returns (bool)",
@@ -306,11 +322,21 @@ Set up the wallet as follows:
       address: bridgeContract,
       abi: bridgeAbi,
       functionName: "fundsIn",
-      args: [BigInt(depositAmount), 827166n, "", settlementData],
+      args: [
+        BigInt(depositAmount),
+        827166n,
+        "",
+        settlementData,
+        {
+          authorizationNonce: authorization.nonce,
+          deadline: BigInt(authorization.deadline),
+          signature: authorization.signature,
+        },
+      ],
     });
     ```
 
-    Submit the exact prepared amount. A different amount will not match the prepared mint.
+    The authorization covers this one deposit: the token, `depositAmount`, the sender `sourceAddress`, the RGB network `827166`, the empty `destinationAddress` and `settlementData`. The bridge contract refuses a deposit that differs in any of them, arrives after `deadline`, or reuses the nonce.
 
     The bridge takes the commission that applies when the deposit arrives. Right before you send the deposit, recheck the prepared mint with `GET /mint-burn/estimate/...?opId={opId}` (see [Estimate lifecycle](#estimate-lifecycle-and-exact-receive-amounts)). If `receiveAmount` no longer equals `mintAmount`, do not deposit: prepare a new mint with a new invoice.
   </Step>
@@ -325,13 +351,16 @@ Set up the wallet as follows:
     | Status | Meaning |
     | --- | --- |
     | `awaiting_funds_in` | Waiting for the matching deposit, until `expiresAt` |
+    | `funds_in_observed` | The deposit was seen and waits for finality on Arbitrum |
     | `funds_in_confirmed` | The deposit was found and matches the prepared mint |
     | `bridge_signed` | The mint signer signed the mint |
     | `broadcast` | The Bitcoin transaction anchoring the mint was broadcast |
     | `completed` | The Bitcoin transaction is confirmed; the mint is complete |
-    | `expired` | No matching deposit arrived in time |
+    | `expired` | No matching deposit arrived in time, or the mint was cancelled. Do not pay it |
+    | `blocked` | Screening blocked the deposit. Nothing is minted |
+    | `failed` | The deposit arrived, but the mint was not signed before its execution deadline. Nothing is minted |
 
-    Signing starts only after the deposit is final on Arbitrum, so `funds_in_confirmed` can last for a while before `bridge_signed`.
+    Signing starts only after the deposit is final on Arbitrum, so `funds_in_observed` and `funds_in_confirmed` can last for a while before `bridge_signed`. For a `blocked` or `failed` mint, contact Utexo with the `opId`.
   </Step>
   <Step title="Receive the USDT in the RGB wallet">
     Refresh the wallet until the incoming transfer settles. Then read the USDT balance.
@@ -350,11 +379,11 @@ From Ethereum, Polygon PoS, Plasma, or Tron, quote and prepare the mint with tha
 Instead of calling `fundsIn` directly:
 
 1. Approve `entrypoint.contractAddress` to spend `depositParams.amountLD` of the source token.
-2. Call `deposit(depositParams)` on the entrypoint contract with `entrypoint.nativeFee` as the transaction value.
+2. Call `deposit(depositParams)` on the entrypoint contract from `sourceAddress`, with `entrypoint.nativeFee` as the transaction value.
 
 ```ts
 const entrypointAbi = parseAbi([
-  "function deposit((uint256 amountLD, uint256 minAmountLD, bytes extraOptions, bytes payload, address refundTo, uint256 expectedComposeValue) depositParams) payable returns (bytes32 guid)",
+  "function deposit((uint256 amountLD, uint256 minAmountLD, bytes extraOptions, bytes payload, address refundTo, uint256 expectedComposeValue, bytes32 authorizationNonce, uint256 authorizationDeadline, bytes authorizationSignature) depositParams) payable returns (bytes32 guid)",
 ]);
 
 await wallet.writeContract({
@@ -368,12 +397,15 @@ await wallet.writeContract({
     payload: `0x${p.payload}`,
     refundTo: p.refundTo,
     expectedComposeValue: BigInt(p.expectedComposeValue),
+    authorizationNonce: `0x${p.authorizationNonce}`,
+    authorizationDeadline: BigInt(p.authorizationDeadline),
+    authorizationSignature: `0x${p.authorizationSignature}`,
   }],
   value: BigInt(entrypoint.nativeFee),
 });
 ```
 
-`p` is `entrypoint.depositParams`. `extraOptions` and `payload` are returned without the `0x` prefix. On Tron, make the equivalent calls with TronWeb. Then track the mint with `GET /lock/{opId}/status`.
+`p` is `entrypoint.depositParams`. `extraOptions`, `payload`, `authorizationNonce` and `authorizationSignature` are returned as hex without the `0x` prefix, and `authorizationDeadline` as a decimal string. On these routes the bridge's permit is in `depositParams`, and the response has no `authorization` field. On Tron, make the equivalent calls with TronWeb. Then track the mint with `GET /lock/{opId}/status`.
 
 ## Burn and unlock
 
