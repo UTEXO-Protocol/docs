@@ -144,6 +144,8 @@ await account.refresh();
 await receiverAccount.refresh();
 ```
 
+`transfer()` sends the `amount` you pass, even if the invoice asks for another one. Before you send, compare it with `decodeRgbInvoice(invoice)` and get approval for the amount.
+
 `receiveAsset()` defaults to a blinded invoice. Supplying `amount` requests an exact payment. Omit it to accept any amount. With `witness: true`, the sender funds a new output using `witnessAmountSat` (default 1,000 sats). `decodeRgbInvoice(invoice)` reads an invoice. Repeat `refresh()` on both accounts and inspect `listTransfers(assetId?)` until `Settled` or `Failed`. For a first receive, leave the filter off until the wallet learns the asset.
 
 The [Node.js quickstart](/getting-started/quickstart/node-js) walks through funding and settlement. For BTC, use `quoteSendTransaction({ to, value })` and `sendTransaction({ to, value, feeRate })`.

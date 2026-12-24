@@ -95,7 +95,7 @@ Manage the lifecycle through the facade. Do not separately initialize, unlock, o
 
 RGB amounts are unsigned 64-bit integers in base units. Pass a `bigint`, a decimal integer string, or a safe integer number. RGB balances, supplies and transfer amounts are returned as `bigint`. Convert them to strings before JSON serialization. Bitcoin amounts use numbers in sats.
 
-For a fungible invoice, `onchainSend()` uses the supplied `amount` even when the invoice requests a different amount. Omit `amount` to pay the invoice's amount. Supply it when the invoice has none. `onchainSendBatch()` applies the same rule independently to each recipient in a single transaction.
+For a fungible invoice, `onchainSend()` uses the supplied `amount` even when the invoice requests a different amount. Omit `amount` to pay the invoice's amount. Supply it when the invoice has none. When you supply it, compare it with the amount from `decodeRGBInvoice()` and show the user any difference before you send: the SDK does not warn about it. `onchainSendBatch()` applies the same rule independently to each recipient in a single transaction.
 
 The default receive policy, `'Whatever'`, accepts any amount. When creating an invoice with an amount, set `receiveAmountPolicy` to `'Exact'` to accept only that amount or `'AtLeast'` to allow a larger payment. The receiver stores this policy locally. A refusal appears as `Failed` during refresh. The SDK does not retry with the invoice amount. A donation skips this acceptance check.
 
@@ -129,6 +129,10 @@ For local backups, use the [React Native file helper](/sdk/react-native-sdk#back
 Check `wallet.capabilities.canSignTransactions` for signing availability and `getBfaCapabilities()` for BFA operations. Both engines expose `beginEnd`; `psbt` is available when the wallet has signing keys.
 
 ### Transaction Approval
+
+<Warning>
+  One-step methods, such as `onchainSend()` and `burn()`, can be interrupted after the transaction is broadcast. The wallet then may not show it. Do not call the method again. Sync the wallet, check `listTransfers()` and `listTransactions()`, and look for the transaction on the chain first. For payments that must be recoverable, use begin/end and save the signed PSBT, as below.
+</Warning>
 
 One-step methods such as `onchainSend()` and `burn()` sign and submit in the same call. Use `wallet.beginEnd` to prepare the transaction, review it, and obtain approval before signing:
 

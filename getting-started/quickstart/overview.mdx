@@ -76,7 +76,7 @@ All three quickstarts use **Bitcoin signet**. The SDKs default to `https://sandb
 
 The facade's `destroy()` closes the engine permanently; create a new instance to reopen. React Native additionally exposes `shutdown()` and `reinit()` for the same instance. Manage the session through the facade rather than separately calling its engine's lifecycle.
 
-Back up RGB state as well as the mnemonic. All three integrations support encrypted backups and VSS. Restore with the same engine and follow its [restore order](/product-suite/sdk#backup-and-restore). Close WDK with `await manager.dispose()`.
+Back up RGB state as well as the mnemonic, and never open the same mnemonic in two apps or devices at once. All three integrations support encrypted backups and VSS. Restore with the same engine and follow its [restore order](/product-suite/sdk#backup-and-restore). Close WDK with `await manager.dispose()`.
 
 ## Lightning Status
 
@@ -88,7 +88,7 @@ Neither current facade engine exposes Lightning, channels, LSP, or APay. Separat
 - Bitcoin test funds for fees and RGB output preparation
 - A sender holding the expected RGB asset
 - Secure key storage and a persistent wallet profile
-- Compatible facade, engine, and core package versions
+- [Package versions that work together](/product-suite/sdk#versions-that-work-together)
 
 ## References
 

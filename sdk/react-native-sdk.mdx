@@ -10,7 +10,10 @@ The package supports **on-chain operations only**. It has no Lightning / RLN bac
 
 ## Requirements and Installation
 
-- React Native with a working iOS or Android native build environment
+- React Native with a working iOS or Android native build environment, and the New Architecture (TurboModules) enabled
+- iOS 16.0 or later. Set the deployment target in the `Podfile` before you run `pod install`
+- Android `minSdk` 24 or later, on `arm64-v8a` or `x86_64`
+- A development build. Expo Go cannot load the native engine
 - A persistent, writable wallet directory
 - A Bitcoin indexer and a protocol 1.0 RGB proxy
 

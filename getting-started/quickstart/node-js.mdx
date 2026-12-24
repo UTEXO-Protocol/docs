@@ -124,7 +124,7 @@ const quote = await sender.quoteTransfer(payment);
 console.log('Estimated fee in sats:', quote.fee);
 ```
 
-Review the recipient, asset, amount, and estimated fee before submitting. A quote reserves no allocations. For a witness invoice the sender also funds `witnessAmountSat`, which defaults to 1,000 sats.
+Review the recipient, asset, amount, and estimated fee before submitting. `transfer()` does not check your `amount` against the amount in the invoice, so compare them yourself with `decodeRgbInvoice()`. A quote reserves no allocations. For a witness invoice the sender also funds `witnessAmountSat`, which defaults to 1,000 sats.
 
 ```javascript
 const result = await sender.transfer(payment);
