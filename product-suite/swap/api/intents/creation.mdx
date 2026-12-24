@@ -32,7 +32,7 @@ An intent uses a quote owned by the authenticated affiliate. A quote can create 
 | `user_source_public_key` | string | For Bitcoin | Public key for a Bitcoin source, including [RGB USDT](/product-suite/swap/api/intents/approvals/rgb). Solana uses `user_source_address` as the public key. |
 | `referrer_id` | string | No | Identifier available as a swap-history filter. |
 
-`retail_user_id` belongs to the quote request. Intent creation copies that identifier from the quote.
+`retail_user_id` belongs to the quote request. Intent creation copies that identifier and the [affiliate fees](/product-suite/swap/development/affiliate-fees#track-fees) from the quote.
 
 ## Response
 

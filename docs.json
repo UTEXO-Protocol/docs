@@ -54,7 +54,7 @@
     },
     {
       "source": "/product-suite/swap/api/affiliates",
-      "destination": "/product-suite/swap/api/quotes"
+      "destination": "/product-suite/swap/development/affiliate-fees"
     },
     {
       "source": "/product-suite/swap/resolver-integration/validation-gaps",
@@ -202,6 +202,7 @@
                 "pages": [
                   "product-suite/swap/development/user-flow",
                   "product-suite/swap/development/authorization",
+                  "product-suite/swap/development/affiliate-fees",
                   "product-suite/swap/development/errors",
                   "product-suite/swap/development/resources"
                 ]
