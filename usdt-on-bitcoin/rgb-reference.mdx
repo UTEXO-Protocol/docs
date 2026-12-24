@@ -45,11 +45,13 @@ The genesis creates no supply. Its timestamp is `1798045316`, 23 December 2026, 
 | Transition | ID | Spends | Creates | Script checks |
 | --- | ---: | --- | --- | --- |
 | `transfer` | 10000 | `assetOwner` | `assetOwner` | Inputs equal outputs |
-| `mint` | 8013 | One `mintRight` | `assetOwner`, `issuedSupply` | Outputs equal `issuedSupply`; pushes a claim for the bridge lock |
+| `mint` | 8013 | One `mintRight` | `assetOwner`, `issuedSupply` | Outputs equal `issuedSupply`; reads `beforeBlock` and pushes a claim for the bridge lock |
 | `burn` | 8010 | `assetOwner`, `mintRight`, and/or `linkRight` | Optional `burnedAsset` and `burnReason` | Inputs equal `burnedAsset`, which cannot be 0 |
 | `propagate` | 8014 | One `mintRight` | One or more `mintRight` | None |
 | `link` | 8012 | `linkRight` | `linkedToContract` | None |
 | `transferLink` | 8016 | `linkRight` | `linkRight` | None |
+
+A `mint` also carries the metadata field `beforeBlock` (type ID `1003`, `RGBBridge.BlockNumber`). It is required: the lock that backs the mint must be in a block before `beforeBlock` on the bridge's chain.
 
 | Error code | Meaning |
 | ---: | --- |
