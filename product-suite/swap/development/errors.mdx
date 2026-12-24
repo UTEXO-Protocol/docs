@@ -92,7 +92,7 @@ Service errors include a numeric code, a message, the related entity, and `detai
 | 80 | Unknown fee participant | HTTP `400`. A name in `affiliate_fees` has no saved fee setting. |
 | 81 | Protocol fee is not configured for the affiliate | HTTP `503`. Contact Utexo. |
 | 82 | Duplicate fee participant | HTTP `400`. A name is listed more than once in `affiliate_fees`. |
-| 83 | User transfer escrow deadline passed before deployment | HTTP `500`. The escrow for a user transfer was not deployed in time. Do not send the funds again: contact Utexo with the intent ID. |
+| 83 | User transfer escrow deadline passed before deployment | Internal. It is raised while a transfer is processed, not returned to an API request. The intent status shows the result. |
 | 84 | Another deposit transaction hash was already submitted for this intent | HTTP `409`. Check the first transaction. Do not send the funds again. |
 
 Some codes share a message, such as `34` and `60`, and some have more than one. Branch on `code`, not on the message text.

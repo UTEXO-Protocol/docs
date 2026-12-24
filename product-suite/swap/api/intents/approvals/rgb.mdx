@@ -42,6 +42,6 @@ The intent response includes these fields:
 
 The invoice contains the amount and the lock destination, but not the asset ID. Select the asset from the quote's `source_token`, and check the amount before you pay. The user's wallet creates the colored transaction. Do not sign the resolver's template PSBT or submit a `psbt` approval for this flow.
 
-The API accepts the hash first, then validates the on-chain lock and the RGB consignment in the background. If the report returns HTTP `500`, for example with code `76`, wait briefly and send the same hash again. See [Report a user deposit](/product-suite/swap/api/intents/deposits).
+The API accepts the hash first, then validates the on-chain lock and the RGB consignment in the background. If the report returns HTTP `500`, wait briefly and send the same hash again. See [Report a user deposit](/product-suite/swap/api/intents/deposits).
 
 For lock templates and claims, see [RGB USDT settlement](/product-suite/swap/resolver-integration/rgb-settlement).

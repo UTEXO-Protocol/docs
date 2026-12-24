@@ -84,9 +84,9 @@ This endpoint returns the status without the swap details. `decline_details` app
 | `Fulfilled` | The delivery of the target token was confirmed on the destination network. For an RGB destination, also check that the user's wallet accepted the transfer. |
 | `Expired` | The swap passed its fulfillment deadline. |
 | `RefundRequested` | A refund has been requested for this intent. |
-| `ManualRefundRequired` | The deposit was mined or reported after `deposit_deadline_secs` and must be refunded manually. Contact Utexo with the intent ID. |
+| `ManualRefundRequired` | The deposit was mined or reported after `deposit_deadline_secs`, or a user transfer had the wrong amount. It must be refunded manually. Contact Utexo with the intent ID. |
 | `Refunded` | Tokens have been refunded to the user. |
-| `AwaitingBroadcast` | A broadcast intent is waiting for the user to fund it and report the transaction. |
+| `AwaitingBroadcast` | A broadcast or transfer intent is waiting for the user to fund it and report the transaction. |
 | `Lapsed` | The intent deadline passed before approval handling or user funding completed. |
 
 ## Fee records

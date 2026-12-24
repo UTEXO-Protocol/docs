@@ -38,7 +38,7 @@ Three times matter, and they are not the same:
 - **Intent deadline** (`deadline_secs`): the swap must be fulfilled by then.
 - **Refund eligibility**: a timelock refund becomes possible after its deadline in the escrow.
 
-A refund goes to the intent's `refund_address`. A fast refund uses resolver and protocol cooperation. A timelock refund also needs a signature that Utexo provides on EVM, Tron and Solana, so the user cannot take the funds back alone when the deadline passes. The deadline opens the refund path. It does not cancel a claim that the resolver can already make with the secret.
+On EVM, Tron and Solana, the escrow refunds the source address only, so set the intent's `refund_address` to `user_source_address`. On Bitcoin, a refund goes to `refund_address`. A fast refund uses resolver and protocol cooperation. A timelock refund also needs a signature that Utexo provides on EVM, Tron and Solana, so the user cannot take the funds back alone when the deadline passes. The deadline opens the refund path. It does not cancel a claim that the resolver can already make with the secret.
 
 For Bitcoin and RGB, the protocol key controls the timelock refund leaf. The user's Bitcoin key does not spend that leaf directly. RGB refunds also require a valid consignment that moves the allocation.
 

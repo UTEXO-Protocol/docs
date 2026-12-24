@@ -33,7 +33,7 @@ GET /affiliate/v1/swaps/history
   `wallet` and `retail_id` are combined with **OR**. A request with both returns swaps that match either one, which can include another user's swaps. To show a user their own history, send only one of them, and check in your backend that it belongs to that user. A wallet matches as the source or the destination address.
 </Warning>
 
-The history lists swaps that have an execution record. Use the [intent status](/product-suite/swap/api/intents/status) to follow an intent that is not funded yet.
+The history lists swaps that have an execution record and whose tokens are both in the [supported list](/product-suite/swap/api/networks-and-tokens#list-tokens). A swap of a custom token can be missing: look it up by intent ID. Use the [intent status](/product-suite/swap/api/intents/status) to follow an intent that is not funded yet.
 
 ## Response
 
