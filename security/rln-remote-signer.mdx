@@ -41,7 +41,7 @@ Because the keys never reach the node:
 
 ## What changes in external-signer mode
 
-| Operation | Behaviour |
+| Operation | Behavior |
 | --- | --- |
 | Asset issuance (NIA, CFA, IFA, UDA) and inflation | Not supported. Returns `UnsupportedInExternalSignerMode`. |
 | `POST /burn` (BFA burn) | Supported from `v0.16.0-beta.3`; the external signer signs the burn. In `v0.15.0-beta.3` it returns `UnsupportedInExternalSignerMode`. |
@@ -97,7 +97,7 @@ cargo build --release --locked --features remote-signer
       --remote-signer-addr 127.0.0.1:9737
     ```
   </Step>
-  <Step title="Initialise external-signer mode">
+  <Step title="Initialize external-signer mode">
     Send the bootstrap JSON from step 2 to the locked node:
     ```sh
     curl -X POST http://localhost:3001/initexternalsigner \
