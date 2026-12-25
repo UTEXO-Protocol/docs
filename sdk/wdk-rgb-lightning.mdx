@@ -14,6 +14,15 @@ The node runs in **external-signer** mode. The BIP-39 mnemonic stays in the WDK 
   Pre-1.0 beta. This page follows `0.2.0-beta.5`, which requires the native binding (`@utexo/rgb-lightning-node-nodejs` or `@utexo/rgb-lightning-node-bare`) at exactly `0.2.0-beta.5`. APIs may change between releases.
 </Warning>
 
+<Warning>
+  **Known limits of `0.2.0-beta.5`.** Reconcile against the chain before you count on a balance.
+
+  - If the process stops during a BTC send, the inputs can stay reserved after a restart. There is no automatic recovery. Check the transaction history before you send again.
+  - After a chain reorganization, `settled` and `spendable` RGB balances can still include a receipt that is no longer confirmed.
+  - `future` can count one incoming witness receipt twice.
+  - It uses an earlier BFA schema than the published [USDT on Bitcoin](/usdt-on-bitcoin/overview) assets. Use [`@utexo/wdk-wallet-rgb`](/sdk/wdk-wallet-rgb) for USDT on Bitcoin.
+</Warning>
+
 ## Why a Separate Package
 
 This module complements [`@utexo/wdk-wallet-rgb`](/sdk/wdk-wallet-rgb). Each owns its own `rgb-lib` SQLite state and they do **not** share asset records. Give each module a **separate** `dataDir` — `rgb-lib` takes an exclusive lock on a wallet directory.
@@ -48,9 +57,11 @@ On Node, `import '@utexo/wdk-rgb-lightning'` wires `@utexo/rgb-lightning-node-no
 | `enableVirtualChannelsV0` | `boolean` | Required for experimental APay tests. Default `false` |
 | `virtualPeerPubkeys` | `string[]` | Peer node IDs allowed to open `trusted_no_broadcast` virtual channels |
 | `vssUrl` | `string` | VSS cloud backup URL. Omit to disable |
-| `vssAllowHttp` | `boolean` | Allow plain `http://` for non-loopback VSS hosts. Default `false` |
+| `vssAllowHttp` | `boolean` | Allow plain `http://` for the VSS URL, including on `localhost`. Default `false`. Use HTTPS outside local tests |
 | `lspBaseUrl` | `string` | LSP base URL for APay and `createLsp()` |
 | `lspBearerToken` | `string` | Bearer token for LSP `/internal/*` routes |
+| `reuseAddresses` | `boolean` | Return the same receive address until you rotate it. Default `true` |
+| `autoUnlockRequest` | `object` | An `unlock()` request that the account uses when a call needs an unlocked node |
 
 ```typescript
 import WalletManagerRgbLightning from '@utexo/wdk-rgb-lightning';
@@ -79,7 +90,7 @@ Default export. Construct with a BIP-39 mnemonic (or `Uint8Array` seed) and conf
 ```typescript
 const account = await manager.getAccount(0);
 
-await account.unlock({
+const unlockRequest = {
   ldk_chain_sync: {
     mode: 'TransactionSync',
     config: { indexer_url: 'tcp://localhost:50001' },
@@ -88,10 +99,11 @@ await account.unlock({
   proxy_endpoint: 'rpc://localhost:3000/json-rpc',
   announce_addresses: [],
   announce_alias: 'my-node',
-});
+};
+await account.unlock(unlockRequest);
 ```
 
-`ldk_chain_sync` sets the node's chain backend: `{ mode: 'TransactionSync', config: { indexer_url } }` for an Esplora or Electrum indexer, or `{ mode: 'BlockSync', config: { bitcoind_rpc_username, bitcoind_rpc_password, bitcoind_rpc_host, bitcoind_rpc_port } }` for bitcoind. `indexer_url` is the RGB wallet's indexer and is also valid alongside `BlockSync`. `proxy_endpoint` is the RGB transport. To validate BFA bridge events (USDT on Bitcoin from the Utexo Mint), also pass `eth_rpc_url` for the chain with the bridge contract.
+`ldk_chain_sync` sets the node's chain backend: `{ mode: 'TransactionSync', config: { indexer_url } }` for an Esplora or Electrum indexer, or `{ mode: 'BlockSync', config: { bitcoind_rpc_username, bitcoind_rpc_password, bitcoind_rpc_host, bitcoind_rpc_port } }` for bitcoind. `indexer_url` is the RGB wallet's indexer and is also valid alongside `BlockSync`. `proxy_endpoint` is the RGB transport. To validate the bridge events of a compatible BFA test asset, also pass `eth_rpc_url` for the chain with the bridge contract. Setting it does not make this version compatible with the published USDT on Bitcoin assets.
 
 <Note>
   Lightning is WIP and testing-only on supported test networks, and is not recommended for production. It is disabled on `mainnet`. Channel, peer, invoice and payment methods throw `LightningDisabledError` (`code: 'LIGHTNING_DISABLED_ON_MAINNET'`) before any native or HTTP call. On-chain BTC and RGB methods keep working on mainnet. `account.getCapabilities()` reports what the configured network supports.
@@ -118,11 +130,11 @@ Returned by `getAccount(0)`. RGB Lightning is single-account; RLN owns one LDK n
 |---|---|
 | `getNodeInfo()` | Node pubkey, channel counts, sync status |
 | `getNetworkInfo()` | Bitcoin network and chain info |
-| `refreshWalletSnapshot(options?)` | Refresh wallet state. `options.mode` is `'routine'` (default) or `'recovery'` |
-| `sync()` | Deprecated. Colored FastSync only — do not use for portfolio state |
-| `getAddress()` | Current receive address. Throws `AccountLockedError` before unlock |
+| `sync()` | Sync the wallet with the chain. To advance RGB transfers, use `refreshTransfers({ skip_sync: false })` |
+| `getAddress()` | Current receive address. Throws `AccountLockedError` before unlock, unless `autoUnlockRequest` is set |
+| `getNewAddress()` | Allocate a new receive address |
 | `getAddressState()` | `{ status: 'ready', address }` or `{ status: 'locked', address: null }` |
-| `rotateAddress()` | Advance the receive address. Returns the new address |
+| `rotateAddress()` | Advance the receive address. Returns the new address. Throws when `reuseAddresses` is `false`: use `getNewAddress()` |
 
 #### Peers
 
@@ -140,8 +152,8 @@ Returned by `getAccount(0)`. RGB Lightning is single-account; RLN owns one LDK n
 
 | Method | Description |
 |---|---|
-| `openChannel({ peer_pubkey_and_opt_addr, capacity_sat, push_msat?, public?, with_anchors?, asset_id?, asset_amount?, virtual_open_mode? })` | Open a BTC or RGB channel |
-| `closeChannel({ channel_id })` | Close a channel. Returns `{ ok: true }` |
+| `openChannel({ peer_pubkey_and_opt_addr, capacity_sat, push_msat, public, with_anchors, asset_id?, asset_amount?, virtual_open_mode? })` | Open a BTC or RGB channel. `push_msat`, `public` and `with_anchors` are required, although the types mark them as optional. Use `with_anchors: true` for an RGB channel |
+| `closeChannel({ channel_id, peer_pubkey, force })` | Close a channel. All three fields are required. Use `force: false` for a cooperative close. Returns `{ ok: true }` |
 | `listChannels()` | Open channels |
 | `getChannelId(temporaryChannelIdHex)` | Resolve a temporary channel ID |
 
@@ -157,7 +169,7 @@ Set `virtual_open_mode: 'trusted_no_broadcast'` for APay virtual channels. Requi
 | `createLightningInvoice({ amountMsat?, expirySec, assetId?, assetAmount? })` | Same call, camelCase alias |
 | `decodeInvoice(invoice)` | Decode a BOLT11 invoice |
 | `getInvoiceStatus(invoice)` | Invoice status |
-| `sendPayment({ invoice, amt_msat?, asset_id?, asset_amount?, max_total_routing_fee_msat? })` | Pay a BOLT11 invoice |
+| `sendPayment({ invoice, amt_msat?, asset_id?, asset_amount? })` | Pay a BOLT11 invoice. This version cannot cap the routing fee: a request with `max_total_routing_fee_msat` is rejected with `ERR_RLN_UNSUPPORTED_CAPABILITY` |
 | `keysend({ dest_pubkey, amt_msat, asset_id?, asset_amount? })` | Spontaneous keysend |
 | `listPayments()` | Payment history |
 | `getPayment(paymentHash, type)` | One payment. `type` is `'Outbound'`, `'InboundAutoClaim'`, or `'InboundHodl'` |
@@ -170,7 +182,7 @@ Set `virtual_open_mode: 'trusted_no_broadcast'` for APay virtual channels. Requi
 |---|---|
 | `createHodlInvoice({ paymentHash, expirySec, amtMsat?, assetId?, assetAmount? })` | Returns `{ bolt11, paymentHash }` |
 | `cancelHodlInvoice({ payment_hash })` | Cancel. Returns `{ ok: true }` |
-| `claimHodlInvoice({ payment_hash, preimage })` | Claim an inbound HODL payment |
+| `claimHodlInvoice({ payment_hash, payment_preimage })` | Claim an inbound HODL payment |
 
 #### RGB Assets
 
@@ -181,12 +193,13 @@ RGB receive supports two invoice styles:
 
 ```typescript
 // Blinded invoice
-await receiver.createRgbInvoice({
+const { invoice: blindedInvoice } = await receiver.createRgbInvoice({
   min_confirmations: 1,
   witness: false,
   asset_id: assetId,
+  assignment_kind: 'Fungible',
   assignment_amount: 100,
-});
+}) as { invoice: string };
 
 await sender.transfer({
   recipient: blindedInvoice,
@@ -195,12 +208,13 @@ await sender.transfer({
 });
 
 // Witness invoice
-await receiver.createRgbInvoice({
+const { invoice: witnessInvoice } = await receiver.createRgbInvoice({
   min_confirmations: 1,
   witness: true,
   asset_id: assetId,
+  assignment_kind: 'Fungible',
   assignment_amount: 100,
-});
+}) as { invoice: string };
 
 await sender.transfer({
   recipient: witnessInvoice,
@@ -217,17 +231,17 @@ await sender.transfer({
 | `listAssets(filterAssetSchemas?)` | List assets. Optional filter, e.g. `['Nia']` |
 | `getAssetBalance(assetId)` | Balance for one asset |
 | `getAssetMetadata(assetId)` | Asset metadata |
-| `getTokenBalance(assetId)` | Spendable amount as `bigint` |
+| `getTokenBalance(assetId)` | Spendable amount as `bigint`, or the settled amount when the node reports no spendable one |
 | `listTransfers(assetId)` | Transfer history for one asset |
 | `listTransfersByTxid(txid)` | Transfers for an on-chain txid |
 | `refreshTransfers(request)` / `failTransfers({ batch_transfer_idx })` | Advance or fail pending transfers |
-| `createRgbInvoice({ min_confirmations, witness, asset_id?, assignment_amount?, duration_seconds? })` | On-chain RGB invoice. `witness: true` = witness receive, `false` = blinded |
+| `createRgbInvoice({ min_confirmations, witness, asset_id?, assignment_kind?, assignment_amount?, duration_seconds? })` | On-chain RGB invoice. `witness: true` = witness receive, `false` = blinded |
 | `decodeRgbInvoice(invoice)` | Decode an RGB invoice |
 | `sendRgbAsset({ donation, fee_rate, min_confirmations, recipient_groups })` | Send RGB. Recipients come from `decodeRgbInvoice` |
 | `importRgbContract({ contract_base64, expected_asset_id })` | Register trusted contract metadata only — no allocation |
 | `importRgbTransferConsignment({ consignment_base64, offchain_txid })` | Persist metadata for a transfer the native receive path already accepted |
 
-In this experimental module, issuance (`issueAssetNia`, `issueAssetUda`, `issueAssetCfa`, `issueAssetIfa`, `inflate`) is forwarded to the binding. The separate [`@utexo/wdk-wallet-rgb`](/sdk/wdk-wallet-rgb) API supports NIA, CFA, UDA and IFA issuance through its own account methods.
+Issuance does not work in this module. `issueAssetNia`, `issueAssetUda`, `issueAssetCfa`, `issueAssetIfa` and `inflate` fail with `UnsupportedInExternalSignerMode`, because the node always runs with an external signer. The separate [`@utexo/wdk-wallet-rgb`](/sdk/wdk-wallet-rgb) API supports NIA, CFA, UDA and IFA issuance through its own account methods.
 
 Atomic swaps are on the native binding but are **not** on the WDK account.
 
@@ -237,25 +251,28 @@ Atomic swaps are on the native binding but are **not** on the WDK account.
 |---|---|
 | `getBalance(skipSync?)` | Spendable vanilla BTC as `bigint` satoshis |
 | `getBalanceDetails(skipSync?)` | Full vanilla/colored breakdown |
-| `sendTransaction({ to, value, feeRate?, confirmationTarget? })` | WDK-shaped send. Returns `{ hash, fee }` |
+| `sendTransaction({ to, value, feeRate?, confirmationTarget? })` | WDK-shaped send. Returns `{ hash, fee }`. `fee` is an estimate for a typical transaction size, not the fee paid |
 | `sendBtc({ address, amount, fee_rate, skip_sync })` | Native RLN send. Returns `{ txid }` |
 | `getTransactions(skipSync?)` / `getTransactionsByTxid(txid, skipSync?)` | On-chain history |
 | `listUnspents(skipSync?)` | Unspent outputs with RGB allocations |
 | `createUtxos({ up_to, num?, size?, fee_rate, skip_sync })` | Create colored UTXOs. Returns `{ ok: true }` |
 | `estimateFee(blocks)` | Fee estimate for a confirmation target |
 
-Prepare/commit/cancel variants exist for BTC sends, RGB sends, and UTXO creation (`prepareBtcSend`, `commitPreparedBtcSend`, `prepareRgbSend`, `prepareCreateUtxos`, …).
+The account has no separate prepare and commit methods in this version. `sendBtc()`, `sendRgbAsset()` and `createUtxos()` sign and send in one call.
 
 #### VSS
 
-Requires `vssUrl` at construction. Otherwise these throw `VssNotConfiguredError`.
+Requires `vssUrl` at construction. Without it, all methods except `vssStatus()` throw `VssNotConfiguredError`.
 
 | Method | Description |
 |---|---|
-| `vssStatus()` | Local view: `{ configured, url, allowHttp, lastBackupVersion }` |
-| `vssBackup()` | Flush now. Returns `{ version }` |
-| `clearVssFence(password)` | Take over a stale VSS fence. Two live nodes on one store corrupt state |
-| `vssDeleteAll(password)` | Delete all VSS keys. Returns `{ deleted_keys }` |
+| `vssStatus()` | Local view: `{ configured, url, allowHttp, lastBackupVersion, supported, enabled, disabledReason }`. It does not contact the server |
+| `getVssBackupInfo()` | Backup state on the server: `{ backup_exists, version, backup_required, last_auto_backup_failed }` |
+| `vssBackup()` | Upload the RGB wallet now. Returns `{ version }`. The version covers the RGB upload only, not a full checkpoint of the wallet |
+| `prepareVssRestore()` | Prepare a restore on a new device. Call it before the first `unlock()` or address request |
+| `clearVssFence(password)` | Take over a stale VSS fence. Works only while the node is locked. Two live nodes on one store corrupt state |
+
+This version cannot delete a backup from the server.
 
 VSS replicates RLN's LDK and wallet KV state. It does not replicate the VLS signer database under `dataDir`, so same-device restarts work; cross-device recovery with open channels does not.
 
@@ -274,7 +291,22 @@ VSS replicates RLN's LDK and wallet KV state. It does not replicate the VLS sign
 | `payLightningAddress(addr, amountMsat)` | Pay a Lightning Address |
 | `requestLspRgbDeposit(args)` / `payRgbViaLsp(args)` | RGB deposit / pay via the LSP |
 
+`createLsp()` without arguments reads the peer from `lspBaseUrl`. The manager in [Configuration](#configuration) does not set it, so create one that does. Use a test wallet's mnemonic, an RGB asset that both sides know, and the `unlockRequest` from [Classes](#classes):
+
 ```typescript
+const mnemonic = '<TEST_WALLET_MNEMONIC>';
+const assetId = '<RGB_ASSET_ID>';
+
+const manager = new WalletManagerRgbLightning(mnemonic, {
+  network: 'regtest',
+  dataDir: '/path/to/lsp-test-wallet',
+  lspBaseUrl: 'https://<LSP_HOST>',
+  enableVirtualChannelsV0: true, // for APay
+  virtualPeerPubkeys: ['<LSP_NODE_ID>'], // for APay
+});
+const account = await manager.getAccount(0);
+await account.unlock(unlockRequest); // the request from the Classes section
+
 const lsp = await account.createLsp();
 await lsp.connect();
 const { lnInvoice, rgbInvoice } = await lsp.receiveAsset({
@@ -291,8 +323,8 @@ await lsp.awaitReceiveSettlement(lnInvoice);
 
 | Method | Description |
 |---|---|
-| `transfer({ recipient, amount, token?, feeRate?, witnessData? })` | Supports on-chain BTC addresses and RGB invoices. BOLT11 and LN pubkey routing is WIP/testing-only. `token` is an RGB asset id. Amounts are asset base units for RGB invoices, satoshis for BTC addresses, and msats for experimental Lightning routes. Witness RGB invoices require `witnessData.amountSats` |
-| `quoteTransfer(options)` / `quoteSendTransaction(tx)` | Fee quote |
+| `transfer({ recipient, amount, token?, feeRate?, witnessData? })` | Supports on-chain BTC addresses and RGB invoices. BOLT11 and LN pubkey routing is WIP/testing-only. `token` is an RGB asset id. Amounts are asset base units for RGB invoices, satoshis for BTC addresses, and msats for experimental Lightning routes. Witness RGB invoices require `witnessData.amountSats`. For an RGB transfer, the returned `fee` is always `0n`, because the node does not report it. It does not mean that the transfer is free |
+| `quoteTransfer(options)` / `quoteSendTransaction(tx)` | Fee estimate, for a typical transaction size |
 | `getTransactionReceipt(hash)` | Receipt, or `null` if pending/unknown |
 | `sign(message)` / `verify(message, signature)` | Lightning message sign/verify |
 | `toReadOnlyAccount()` | Cached query-only account (`Promise`). No signing, channels, VSS recovery, or LSP credentials |

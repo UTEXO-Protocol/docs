@@ -29,6 +29,10 @@
       "destination": "/sdk/rgb-sdk"
     },
     {
+      "source": "/sdk/nodejs-quickstart",
+      "destination": "/getting-started/quickstart/node-js"
+    },
+    {
       "source": "/cloud/rgb-lightning-node-api",
       "destination": "/rgb-lightning-node/rgb-lightning-node-api"
     },
