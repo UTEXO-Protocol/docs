@@ -23,16 +23,16 @@ Service errors include a numeric code, a message, the related entity, and `detai
 | --- | --- | --- |
 | 1 | Internal server error | Database error |
 | 2 | Unexpected swap status | Swap state is not what the service expected |
-| 3 | De/serialization failed | JSON serialization or parsing failed |
+| 3 | De/serialization failed / Parsing failed | JSON serialization or parsing failed |
 | 4 | Messaging error | Internal messaging/publish step failed |
 | 5 | Error handling event | Event processing failed |
 | 6 | Could not process base58 data | Affiliate API key ID could not be decoded |
 | 7 | The requested resource was not found | Entity or resource was not found |
 | 8 | Failed to process hex data | Hex decoding failed |
 | 9 | Internal server error | Key handling failed |
-| 10 | Malformed approval received | Approval payload is invalid |
+| 10 | Malformed approval received / Approval verification failed | HTTP `400`. The payload is invalid, or it is well formed but failed verification, for example a signature by another wallet. |
 | 11 | Permit2 error | Permit2 processing failed |
-| 12 | Unexpected intent status | Intent is in the wrong state |
+| 12 | Unexpected intent status / Intent is not fulfilled | HTTP `400`. Intent is in the wrong state |
 | 13 | Internal server error | Application context is missing |
 | 14 | Malformed header | Required header is missing or invalid |
 | 15 | Unprocessable entity | Server-side serde failed |
@@ -50,10 +50,10 @@ Service errors include a numeric code, a message, the related entity, and `detai
 | 27 | Invalid slippage provided | Slippage value is invalid |
 | 28 | Invalid signature length | Signature length is invalid |
 | 29 | Failed to process withdrawToUser | User withdraw task failed |
-| 31 | Public key is required | A required source or resolver public key is missing. |
-| 32 | Invalid public key | Public key is invalid |
+| 31 | Public key is required | HTTP `400`. The resolver has no public key for the network. |
+| 32 | Invalid public key | HTTP `400`. The public key is invalid, or `user_source_public_key` is missing for a source that needs it. |
 | 33 | Internal server error | BTC transaction builder failed |
-| 34 | Resolver communication error | The backend could not complete communication with the resolver or could not process the resolver response. |
+| 34 | Call to the resolver API failed | HTTP `502`. The backend could not complete communication with the resolver or could not process the resolver response. |
 | 35 | Forbidden operation | Network pair is forbidden |
 | 36 | Internal server error | Bincode serialization/deserialization failed |
 | 37 | Invalid amount provided | Amount is invalid |
@@ -67,9 +67,9 @@ Service errors include a numeric code, a message, the related entity, and `detai
 | 46 | The requested pair cannot be quoted | No quote is available for the requested pair |
 | 47 | Invalid fulfillment submission signature | Fulfillment signature validation failed |
 | 48 | Intent for this quote already exists | Quote has already been used for this intent |
-| 53 | Inactive API key | Affiliate API key is inactive |
-| 57 | Affiliate fee key is reserved | Affiliate tried to use a reserved fee key |
-| 59 | Invalid fee bps provided | Fee basis points are invalid |
+| 53 | Inactive API key | HTTP `401`. The affiliate or resolver API key is inactive. |
+| 57 | Affiliate fee key is reserved | HTTP `400`. The request used the reserved fee name `protocol`. See [Affiliate fees](/product-suite/swap/development/affiliate-fees#limits-and-errors). |
+| 59 | Invalid fee bps provided | HTTP `400`. The fees on the quote total 10,000 basis points or more. |
 | 60 | Call to the resolver API failed | The resolver returned an internal error. |
 | 61 | Call to the resolver API timed out | The callback exceeded its request timeout. |
 | 62 | Rate limit exceeded | HTTP `429`. The affiliate request limit was exceeded. |
@@ -83,10 +83,19 @@ Service errors include a numeric code, a message, the related entity, and `detai
 | 70 | Insufficient UTXOs for RGB lock | The wallet cannot fund the RGB lock. |
 | 71 | RGB lock outpoint is missing; deposit must be confirmed first | The RGB lock has no confirmed outpoint. |
 | 72 | Invalid resolver configuration | Resolver configuration is invalid. |
-| 73 | User transfer unsupported on network | Swaps following the user transfer flow are not supported for the provided source network. |
-| 74 | User transfer unsupported | None of the available resolvers support swaps following the user transfer flow. |
-| 75 | Swap not approved by the resolver | Resolver disapproved the swap. |
-| 76 | RGB wallet error | Internal error related to validations specific for RGB. |
+| 73 | User transfers are not supported on this network yet | HTTP `501`. Swaps following the user transfer flow are not supported for the provided source network. |
+| 74 | None of the resolvers support user transfers | HTTP `400`. None of the available resolvers support swaps following the user transfer flow. |
+| 75 | Resolver did not approve the swap | HTTP `409`. Request a new quote. |
+| 76 | RGB wallet service call failed | HTTP `500`. A temporary failure while checking RGB data. Retry the same request. |
+| 77 | Invalid Solana fulfillment transaction | HTTP `400`. For resolvers: the fulfillment transaction failed validation. |
+| 78 | *(varies)* | HTTP `409`. For resolvers: a fulfillment transaction cannot be refreshed now. The message says why. |
+| 80 | Unknown fee participant | HTTP `400`. A name in `affiliate_fees` has no saved fee setting. |
+| 81 | Protocol fee is not configured for the affiliate | HTTP `503`. Contact Utexo. |
+| 82 | Duplicate fee participant | HTTP `400`. A name is listed more than once in `affiliate_fees`. |
+| 83 | User transfer escrow deadline passed before deployment | Internal. It is raised while a transfer is processed, not returned to an API request. The intent status shows the result. |
+| 84 | Another deposit transaction hash was already submitted for this intent | HTTP `409`. Check the first transaction. Do not send the funds again. |
+
+Some codes share a message, such as `34` and `60`, and some have more than one. Branch on `code`, not on the message text.
 
 <Note>
   Code `25` can mean either an insufficient source-token balance or an insufficient Permit2 allowance. Check both against the quoted source amount. See [Approve for Permit2](/product-suite/swap/on-chain-helpers/approve-for-permit2). Code `43` means the selected funding flow requires a wrapped source token. See [Wrap native tokens](/product-suite/swap/on-chain-helpers/wrap-native-tokens).

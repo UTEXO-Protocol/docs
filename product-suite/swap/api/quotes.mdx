@@ -39,12 +39,12 @@ POST /affiliate/v1/quotes/best
 | `dest_token` | string | Yes | Destination token address |
 | `amount` | number | Yes | Positive amount in whole-token units. For example, `100` means 100 tokens. |
 | `slippage_bps` | string | Yes | Integer basis points from `"0"` through `"10000"`. |
-| `swap_type` | string | No | `standard` or `optimized`. If omitted or `null`, the API selects an optimized same-chain swap when both the network and resolver support it. Otherwise, it selects `standard`. |
-| `retail_user_id` | string | No | Your own user identifier, for analytics and user-level tracking |
-| `user_meta` | JSON value | No | Metadata forwarded to resolvers, or `null`. |
-| `affiliate_fees` | object | No | Affiliate fee configuration, see [Affiliate fees](#affiliate-fees) |
+| `swap_type` | string | No | `standard` or `optimized`. If omitted or `null`, the API selects an optimized same-chain swap when both the network and resolver support it. Otherwise, it selects `standard`. Bitcoin has no optimized swaps: an explicit `optimized` request there returns code `23`. |
+| `retail_user_id` | string | No | Your own user identifier, for analytics and user-level tracking. It is forwarded to resolvers, so use a pseudonymous value |
+| `user_meta` | JSON value | No | Metadata forwarded to resolvers, or `null`. Do not put personal data or secrets here. |
+| `affiliate_fees` | array or null | No | Fee rates for this quote. See [Affiliate fees](#affiliate-fees). |
 
-Omit `deposit_type` from the quote request. The response identifies an escrowed deposit with `"deposit_type": "escrowed"`.
+Omit `deposit_type` from the quote request. The API selects it and returns it: `escrowed` locks the source funds in an escrow, and `direct` sends them to the resolver. `direct` is possible only in the approval flow. See [Direct deposits](/product-suite/swap/security-model#direct-deposits).
 
 `optimized` is available only for same-chain swaps. Network IDs are Utexo identifiers, not EVM chain IDs.
 
@@ -90,72 +90,53 @@ A resolver can route the source asset through an intermediate token. The `interm
 
 ## Affiliate fees
 
-Specify affiliate fees in the quote request. `affiliate_fees` is a map that may contain multiple entries, where each key is a sub-affiliate ID. This lets affiliates manage multiple sub-affiliates and set a different fee rate for each.
+To charge a fee, use the default saved for your affiliate or set rates for one quote with `affiliate_fees`. [Affiliate fees](/product-suite/swap/development/affiliate-fees) explains setup, defaults, tracking, settlement, and errors.
 
-### Request example
+In the request, `affiliate_fees` is an array. Each entry needs a `name`, which is your affiliate name or a saved client name, and a `fee_bps` string:
 
 ```json
 {
-	"source_chain": 1,
-	"source_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-	"dest_chain": 4,
-	"dest_token": "So11111111111111111111111111111111111111112",
-	"amount": 100,
-	"slippage_bps": "50",
-	"swap_type": "standard",
-	"retail_user_id": "fe5601fb-60f2-4cb0-8a67-c55bd3640411",
-	"user_meta": null,
+	"affiliate_fees": [
+		{ "name": "client-a", "fee_bps": "7" }
+	]
+}
+```
+
+In the response, `affiliate_fees` is an object keyed by name, with the estimated amount for each fee. If no fee applies, it is `null` or `{}`. The `protocol` entry is the Utexo swap fee. Rates and amounts are examples only.
+
+```json
+{
 	"affiliate_fees": {
-		"a1b2c3d4-e5f6-7890-abcd-ef0123456789": {
-			"fee_bps": "50",
+		"example-wallet": {
+			"fee_bps": "20",
 			"network_id": 1,
-			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+			"fee_amount_lots": "2000000",
+			"fee_amount_decimals": 6
+		},
+		"client-a": {
+			"fee_bps": "7",
+			"network_id": 1,
+			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+			"fee_amount_lots": "700000",
+			"fee_amount_decimals": 6
+		},
+		"protocol": {
+			"fee_bps": "10",
+			"network_id": 1,
+			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+			"fee_amount_lots": "1000000",
+			"fee_amount_decimals": 6
 		}
 	}
 }
 ```
 
-`fee_bps: "50"` is a 0.5% fee.
+If overrides are not enabled for your affiliate, the API ignores a correctly formatted list without an error. The quote uses your saved default, if you have one, and the Utexo swap fee.
 
-### Response example
-
-```json
-{
-	"id": "b4df5062-bad8-4673-8d2f-5ebdd19645ba",
-	"source_chain": 1,
-	"source_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-	"dest_chain": 4,
-	"dest_token": "So11111111111111111111111111111111111111112",
-	"intermediate_token": null,
-	"intermediate_token_amount_min": null,
-	"intermediate_token_amount_max": null,
-	"intermediate_token_decimals": null,
-	"source_amount_lots": "100000000000000000000",
-	"source_amount_decimals": 18,
-	"source_amount_in_usd": 200000,
-	"min_dest_amount_lots": "2311886409938",
-	"max_dest_amount_lots": "2323503929586",
-	"dest_amount_decimals": 9,
-	"dest_amount_in_usd": 199000,
-	"slippage_bps": "50",
-	"expiry": 1774531657577,
-	"swap_type": "standard",
-	"affiliate_fees": {
-		"a1b2c3d4-e5f6-7890-abcd-ef0123456789": {
-			"fee_bps": "50",
-			"network_id": 1,
-			"token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-			"fee_amount_lots": "1038400612",
-			"fee_amount_decimals": 6
-		}
-	},
-	"deposit_type": "escrowed"
-}
-```
-
-The response includes the estimated fee, so affiliates can preview charges before execution.
-
-Affiliate fee settings supply defaults. The affiliate configuration controls whether a request can override those defaults. Partner fee keys are reserved and cannot be overridden.
+<Note>
+  Earlier versions of this page showed `affiliate_fees` in the request as an object. The API now rejects that format with HTTP `400`. Send an array, set `name` to your affiliate name or a saved client name, and remove `network_id` and `token`.
+</Note>
 
 ## Example
 

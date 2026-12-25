@@ -7,7 +7,7 @@ sidebarTitle: "User flow"
 ## Request a quote
 
 1. [List networks and tokens](/product-suite/swap/api/networks-and-tokens) with your affiliate API key.
-2. Request a [quote](/product-suite/swap/api/quotes) for the user's token pair and amount.
+2. Request a [quote](/product-suite/swap/api/quotes) for the user's token pair and amount. To charge a fee, see [Affiliate fees](/product-suite/swap/development/affiliate-fees).
 3. Check the returned amounts, expiry, fees, `swap_type`, and `deposit_type`.
 4. Create an [intent](/product-suite/swap/api/intents/creation) with the quote ID and the user's addresses before the quote expires.
 
@@ -20,7 +20,10 @@ Read `approval_mechanism` from the intent response, then follow the matching pro
 - For `permit2`, sign with the user's [EVM wallet](/product-suite/swap/api/intents/approvals/evm) or [Tron wallet](/product-suite/swap/api/intents/approvals/tron). Submit the signature as a `permit2` approval.
 - For `htlc`, sign the listed [Bitcoin PSBT inputs](/product-suite/swap/api/intents/approvals/bitcoin). Submit the PSBT as a `psbt` approval.
 - For `cosign`, sign the returned [Solana transaction](/product-suite/swap/api/intents/approvals/solana). Submit the transaction as a `cosign` approval.
-- For `broadcast`, sign and broadcast the returned transaction. For RGB, [pay the returned invoice](/product-suite/swap/api/intents/approvals/rgb). Report the transaction hash through the [user deposit endpoint](/product-suite/swap/api/intents/deposits).
+- For `broadcast`, sign and broadcast the returned transaction. For RGB, which is not generally available yet, [pay the returned invoice](/product-suite/swap/api/intents/approvals/rgb). Report the transaction hash through the [user deposit endpoint](/product-suite/swap/api/intents/deposits).
+- For `transfer`, send the quoted source amount to `transfer_address`, then [report the hash](/product-suite/swap/api/intents/deposits#fund-by-user-transfer).
+
+For `broadcast` and `transfer`, check `deposit_deadline_secs` before the user pays.
 
 ## Track settlement
 

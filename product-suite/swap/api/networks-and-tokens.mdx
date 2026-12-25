@@ -22,7 +22,8 @@ GET /affiliate/v1/networks
 		"type": "EVM",
 		"supports_optimized_swap": false,
 		"icon_url": "https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/info/logo.png",
-		"supports_custom_tokens": false
+		"supports_custom_tokens": false,
+		"confirmation_depth": 5
 	}
 ]
 ```
@@ -30,6 +31,8 @@ GET /affiliate/v1/networks
 <Info>
   If `supports_custom_tokens` is `true` for a network, users can swap custom tokens on that network. In that case the tokens returned for the network are popular tokens, not a complete list of supported tokens.
 </Info>
+
+`confirmation_depth` is the number of confirmations that the network's escrow deployment waits for. Read it from the response: it differs by network.
 
 ## List tokens
 
@@ -72,7 +75,7 @@ GET /affiliate/v1/tokens
 ```
 
 <Info>
-  If a token has a non-empty `wrapped_token_address`, it must be wrapped before use. See [Wrap Native Tokens](/product-suite/swap/on-chain-helpers/wrap-native-tokens).
+  A token with a non-empty `wrapped_token_address` is native. On EVM and Tron, wrap it before you request a quote in the approval and transfer flows. The broadcast flow can take native deposits where the network and resolver support them. See [Wrap Native Tokens](/product-suite/swap/on-chain-helpers/wrap-native-tokens).
 </Info>
 
 ## Example

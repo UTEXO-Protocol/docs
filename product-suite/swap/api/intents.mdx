@@ -8,10 +8,11 @@ An intent binds a quote to the user's source, destination, and refund addresses.
 
 ## Funding flows
 
-The affiliate configuration selects the permit or user-broadcast flow. The intent response identifies the flow through `approval_mechanism`.
+The affiliate configuration selects the permit, user-broadcast, or user-transfer flow. The intent response identifies the flow through `approval_mechanism`.
 
 - In the permit flow, the user signs a Permit2 message, Bitcoin PSBT, or Solana transaction. The client submits an approval, and the resolver broadcasts the transaction.
 - In the user-broadcast flow, the user signs and broadcasts the transaction. For RGB, the user pays the returned witness invoice instead. The client reports the transaction hash.
+- In the user-transfer flow, the user sends the source tokens to the returned `transfer_address` with an ordinary transfer. The client reports the transaction hash.
 
 RGB sources always use the user-broadcast flow, regardless of the affiliate configuration.
 
