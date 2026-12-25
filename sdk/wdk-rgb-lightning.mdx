@@ -291,9 +291,12 @@ VSS replicates RLN's LDK and wallet KV state. It does not replicate the VLS sign
 | `payLightningAddress(addr, amountMsat)` | Pay a Lightning Address |
 | `requestLspRgbDeposit(args)` / `payRgbViaLsp(args)` | RGB deposit / pay via the LSP |
 
-`createLsp()` without arguments reads the peer from `lspBaseUrl`. The manager in [Configuration](#configuration) does not set it, so create one that does. The example uses `mnemonic`, your test wallet's mnemonic, `assetId`, an RGB asset that both sides know, and the `unlockRequest` from [Classes](#classes):
+`createLsp()` without arguments reads the peer from `lspBaseUrl`. The manager in [Configuration](#configuration) does not set it, so create one that does. Use a test wallet's mnemonic, an RGB asset that both sides know, and the `unlockRequest` from [Classes](#classes):
 
 ```typescript
+const mnemonic = '<TEST_WALLET_MNEMONIC>';
+const assetId = '<RGB_ASSET_ID>';
+
 const manager = new WalletManagerRgbLightning(mnemonic, {
   network: 'regtest',
   dataDir: '/path/to/lsp-test-wallet',
