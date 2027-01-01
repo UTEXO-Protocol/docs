@@ -125,8 +125,28 @@
       "destination": "/cloud/webhooks"
     },
     {
+      "source": "/getting-started/editor/cloud/security/rln-remote-signer",
+      "destination": "/security/rln-remote-signer"
+    },
+    {
       "source": "/getting-started/editor/sdk/utexo-sdk",
       "destination": "/sdk/rgb-sdk"
+    },
+    {
+      "source": "/architecture",
+      "destination": "/getting-started/architecture"
+    },
+    {
+      "source": "/products/mint",
+      "destination": "/product-suite/mint"
+    },
+    {
+      "source": "/mint/overview",
+      "destination": "/product-suite/mint"
+    },
+    {
+      "source": "/mint/usdt-on-bitcoin",
+      "destination": "/usdt-on-bitcoin/overview"
     },
     {
       "source": "/product-suite/cloud",
